@@ -6,6 +6,7 @@ data/
 *.db-*
 node_modules/
 dist/
+dist-static/
 *.log
 
 # Kept on this computer only

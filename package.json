@@ -7,6 +7,7 @@
   },
   "scripts": {
     "build": "vite build --config web/vite.config.mjs",
+    "build:static": "node web/build-static.mjs",
     "dev": "vite --config web/vite.config.mjs",
     "start": "node --disable-warning=ExperimentalWarning server/app.js"
   },
