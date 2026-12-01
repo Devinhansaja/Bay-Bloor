@@ -1,81 +1,123 @@
-// Database, settings and admin password helpers. Uses only what ships with Node.
-const { DatabaseSync } = require("node:sqlite");
+// Tables, settings and admin passwords. The SQL here works in both SQLite (this computer) and Postgres (online).
 const crypto = require("node:crypto");
-const fs = require("node:fs");
-const path = require("node:path");
+const { ADMIN_PASSWORD, CLOUD, DATA, DATABASE_READY, DATABASE_URL } = require("./config.js");
+const starterProducts = require("./starter-products.json");
 
-const ROOT = path.join(__dirname, "..");
-const DATA = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data");
-fs.mkdirSync(DATA, { recursive: true });
+let db = null; // stays empty online until a database is connected
+if (DATABASE_READY) db = CLOUD ? require("./database/postgres.js").open(DATABASE_URL) : require("./database/sqlite.js").open(DATA);
 
-const db = new DatabaseSync(path.join(DATA, "store.db"));
-db.exec(`
-  PRAGMA journal_mode = WAL;
-  PRAGMA busy_timeout = 4000;
-  CREATE TABLE IF NOT EXISTS products (
+// Raise this when the tables change, so the online database is updated too.
+const VERSION = 1;
+const TABLES = [
+  `CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
     photos TEXT NOT NULL DEFAULT '[]', sizes TEXT NOT NULL DEFAULT '[]', tags TEXT NOT NULL DEFAULT '[]',
     rating INTEGER, reviews INTEGER, in_stock INTEGER NOT NULL DEFAULT 1, visible INTEGER NOT NULL DEFAULT 1,
-    sort INTEGER NOT NULL DEFAULT 0
-  );
-  CREATE TABLE IF NOT EXISTS orders (
-    id TEXT PRIMARY KEY, created_at INTEGER NOT NULL, paid_at INTEGER,
+    sort INTEGER NOT NULL DEFAULT 0, tag_no TEXT NOT NULL DEFAULT '', colours TEXT NOT NULL DEFAULT '[]',
+    qty INTEGER, shipping_cents INTEGER
+  )`,
+  `CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY, created_at BIGINT NOT NULL, paid_at BIGINT,
     payment TEXT NOT NULL DEFAULT 'pending', status TEXT NOT NULL DEFAULT 'new',
     session_id TEXT UNIQUE, payment_intent TEXT, live INTEGER NOT NULL DEFAULT 0,
     subtotal INTEGER NOT NULL, shipping INTEGER, tax INTEGER, total INTEGER,
-    name TEXT, email TEXT, phone TEXT, address TEXT, note TEXT NOT NULL DEFAULT '', items TEXT NOT NULL
-  );
-  CREATE INDEX IF NOT EXISTS orders_intent ON orders (payment_intent);
-  CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-  CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires INTEGER NOT NULL);
-`);
-
-// Columns added after the first version. Existing stores get them on the next start.
-for (const [table, column, type] of [
+    name TEXT, email TEXT, phone TEXT, address TEXT, note TEXT NOT NULL DEFAULT '', items TEXT NOT NULL,
+    stock_short INTEGER NOT NULL DEFAULT 0
+  )`,
+  "CREATE INDEX IF NOT EXISTS orders_intent ON orders (payment_intent)",
+  "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires BIGINT NOT NULL)",
+  "CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, used INTEGER NOT NULL, resets_at BIGINT NOT NULL)",
+];
+// Columns that stores made with the first version don't have. qty empty: stock isn't counted.
+// shipping_cents empty: the store's delivery fee is used.
+const ADDED_COLUMNS = [
   ["products", "tag_no", "TEXT NOT NULL DEFAULT ''"],
   ["products", "colours", "TEXT NOT NULL DEFAULT '[]'"],
-  ["products", "qty", "INTEGER"], // empty: stock isn't counted
-  ["products", "shipping_cents", "INTEGER"], // empty: the store's delivery fee is used
+  ["products", "qty", "INTEGER"],
+  ["products", "shipping_cents", "INTEGER"],
   ["orders", "stock_short", "INTEGER NOT NULL DEFAULT 0"],
-]) {
-  if (!db.prepare(`PRAGMA table_info(${table})`).all().some((c) => c.name === column)) db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+];
+
+/* ---------- Settings ---------- */
+async function getSettings(from = db) {
+  return Object.fromEntries((await from.all("SELECT key, value FROM settings")).map((row) => [row.key, JSON.parse(row.value)]));
+}
+const setSetting = (key, value, to = db) =>
+  to.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+
+/* ---------- First start ---------- */
+async function addStarterProducts(t) {
+  for (const [i, p] of starterProducts.entries()) {
+    await t.run(`INSERT INTO products (id, name, description, price_cents, photos, sizes, tags, rating, reviews, sort, tag_no, colours)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING`,
+    p.id, p.name, p.desc, Math.round(p.price * 100), JSON.stringify(p.photos), JSON.stringify(p.sizes), JSON.stringify(p.tags),
+    p.rating ?? null, p.reviews ?? null, i, p.tagNo || "", JSON.stringify(p.colours || []));
+  }
 }
 
-const getSetting = (key) => {
-  const row = db.prepare("SELECT value FROM settings WHERE key = ?").get(key);
-  return row ? JSON.parse(row.value) : null;
-};
-const setSetting = (key, value) =>
-  db.prepare("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
-    .run(key, JSON.stringify(value));
-
-// First run only: copy the starter catalogue into the database.
-if (!getSetting("seeded")) {
-  const list = JSON.parse(fs.readFileSync(path.join(__dirname, "starter-products.json"), "utf8"));
-  const add = db.prepare(`INSERT OR IGNORE INTO products (id, name, description, price_cents, photos, sizes, tags, rating, reviews, sort, tag_no, colours)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  db.exec("BEGIN");
-  list.forEach((p, i) => add.run(p.id, p.name, p.desc, Math.round(p.price * 100), JSON.stringify(p.photos),
-    JSON.stringify(p.sizes), JSON.stringify(p.tags), p.rating ?? null, p.reviews ?? null, i,
-    p.tagNo || "", JSON.stringify(p.colours || [])));
-  db.prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('seeded', 'true')").run();
-  db.exec("COMMIT");
+async function prepare() {
+  if (CLOUD) {
+    const { found } = await db.one("SELECT to_regclass('settings')::text AS found");
+    if (found && (await getSettings()).version === VERSION) return;
+  }
+  await db.transaction(async (t) => {
+    // If several copies of the online server start together, they take turns.
+    if (CLOUD) await t.one("SELECT pg_advisory_xact_lock(20261201)");
+    for (const sql of TABLES) await t.run(sql);
+    if (!CLOUD) {
+      for (const [table, column, type] of ADDED_COLUMNS) {
+        const columns = await t.all(`PRAGMA table_info(${table})`);
+        if (!columns.some((c) => c.name === column)) await t.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);
+      }
+    }
+    const { seeded, version } = await getSettings(t);
+    if (!seeded) {
+      await addStarterProducts(t);
+      await setSetting("seeded", true, t);
+    }
+    if (version !== VERSION) await setSetting("version", VERSION, t);
+  });
 }
 
-const scrypt = (password, salt) => new Promise((resolve, reject) =>
-  crypto.scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key))));
+let preparing = null;
+/** Makes sure the tables exist. If it fails, the next request tries again. */
+function ready() {
+  preparing ??= prepare().catch((e) => { preparing = null; throw e; });
+  return preparing;
+}
+
+/* ---------- Admin password ---------- */
+const MIN_PASSWORD = 10;
+const scrypt = (password, salt) => new Promise((resolve, reject) => {
+  crypto.scrypt(password, salt, 64, { N: 32768, r: 8, p: 1, maxmem: 64 * 1024 * 1024 }, (err, key) => (err ? reject(err) : resolve(key)));
+});
+const sha256 = (text) => crypto.createHash("sha256").update(text).digest();
 
 async function setPassword(password) {
+  await ready();
   const salt = crypto.randomBytes(16);
   const hash = await scrypt(password, salt);
-  setSetting("admin_password", { salt: salt.toString("hex"), hash: hash.toString("hex") });
-  db.exec("DELETE FROM sessions"); // sign out everywhere
+  await db.transaction(async (t) => {
+    await setSetting("admin_password", { salt: salt.toString("hex"), hash: hash.toString("hex") }, t);
+    await t.run("DELETE FROM sessions"); // sign out everywhere
+  });
+}
+
+async function hasPassword() {
+  if (CLOUD) return ADMIN_PASSWORD.length >= MIN_PASSWORD;
+  await ready();
+  return Boolean((await getSettings()).admin_password);
 }
 
 async function checkPassword(password) {
-  const saved = getSetting("admin_password");
+  if (CLOUD) return ADMIN_PASSWORD.length >= MIN_PASSWORD && crypto.timingSafeEqual(sha256(password), sha256(ADMIN_PASSWORD));
+  const saved = (await getSettings()).admin_password;
   const hash = await scrypt(password, saved ? Buffer.from(saved.salt, "hex") : Buffer.alloc(16));
   return Boolean(saved) && crypto.timingSafeEqual(hash, Buffer.from(saved.hash, "hex"));
 }
 
-module.exports = { db, ROOT, getSetting, setSetting, setPassword, checkPassword };
+// Only this hash of a sign-in is saved. Online, it includes the password, so changing the password signs everyone out.
+const hashToken = (token) => crypto.createHmac("sha256", `bay-and-bloor:${ADMIN_PASSWORD}`).update(token).digest("hex");
+
+module.exports = { db, ready, starterProducts, getSettings, setSetting, setPassword, hasPassword, checkPassword, hashToken, MIN_PASSWORD };

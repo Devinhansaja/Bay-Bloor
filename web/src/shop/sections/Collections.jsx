@@ -2,6 +2,7 @@ import { Fragment } from "react";
 import { cx } from "../../shared/format.js";
 import { useInView } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
+import { christmas } from "../christmas/season.js";
 import { Lines, Reveal } from "../PageEffects.jsx";
 import { FilterLink } from "../ShopContext.jsx";
 
@@ -24,7 +25,7 @@ const PROMOS = [
     image: "products/560-5.jpg", alt: "Lilac fitness dress with a pleated skirt",
   },
 ];
-const TICKER = ["Style for Every Occasion", "Bay & Bloor Designers", "Batik Wear", "Professional Wear", "Yoga Wear", "Casual Wear", "Toronto"];
+const TICKER = [...(christmas ? [christmas.greeting] : []), "Style for Every Occasion", "Bay & Bloor Designers", "Batik Wear", "Professional Wear", "Yoga Wear", "Casual Wear", "Toronto"];
 
 export function Circles() {
   return (

@@ -1,6 +1,7 @@
 import { Fragment, useEffect, useState } from "react";
 import Icon from "../../shared/Icon.jsx";
 import { EMAIL, PHONE, PHONE_LINK } from "../catalogue.js";
+import { SantaFlights } from "../christmas/Effects.jsx";
 import { LinesHeading } from "../PageEffects.jsx";
 
 const toronto = new Intl.DateTimeFormat("en-CA", {
@@ -30,7 +31,8 @@ function Clock() {
 
 export default function Contact() {
   return (
-    <section className="countdown" id="contact">
+    <section className="countdown santa-sky" id="contact">
+      <SantaFlights />
       <img className="coin" src="/images/logo.png" alt="" />
       <p className="eyebrow">Toronto Time</p>
       <LinesHeading lines={[<Fragment key="name"><em>Bay &amp; Bloor</em> Designers Inc.</Fragment>]} />

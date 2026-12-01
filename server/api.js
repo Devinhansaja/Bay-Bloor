@@ -1,0 +1,207 @@
+// Everything under /api. app.js (this computer) and cloud.js (Vercel) turn each web request into:
+//   { method, route, query, header(name), readBody(limit), ip, https, isOwnSite(origin) }
+// and send back the { status, body, headers } returned here.
+const crypto = require("node:crypto");
+const { CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
+const { db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
+const { HttpError, need } = require("./http.js");
+const { createCheckout, handleWebhook, paymentChecklist, paymentsReady, syncSession } = require("./payments.js");
+const { MAX_BYTES, savePhoto } = require("./photos.js");
+const { CATEGORIES, MAX_PHOTOS, addProduct, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
+
+const STATUSES = ["new", "processing", "shipped", "completed", "cancelled"];
+const COOKIE = "bb_admin";
+const SESSION_MS = 12 * 60 * 60 * 1000;
+const MINUTE = 60_000;
+
+const reply = (body, headers = {}) => ({ status: 200, body, headers });
+
+async function readJson(req) {
+  need((req.header("content-type") || "").startsWith("application/json"), "Expected JSON.", 415);
+  const text = (await req.readBody(200_000)).toString("utf8");
+  need(!text.includes("\\u0000"), "Invalid request."); // Postgres can't save this character
+  let data = null;
+  try { data = JSON.parse(text); } catch { /* handled below */ }
+  need(data && typeof data === "object" && !Array.isArray(data), "Invalid request.");
+  return data;
+}
+
+// Changes must come from the shop's own pages, not from another website.
+const sameOrigin = (req) => need(req.isOwnSite(req.header("origin")), "Request blocked: wrong website address. Check PUBLIC_URL.", 403);
+
+/** Counts attempts in the database, so the limit holds even when several copies of the server are running. */
+async function limit(name, req, max, ms) {
+  const now = Date.now();
+  const id = crypto.createHash("sha256").update(`${name}:${req.ip}`).digest("hex"); // the address itself isn't saved
+  const { used } = await db.one(`INSERT INTO limits (id, used, resets_at) VALUES (?, 1, ?)
+    ON CONFLICT (id) DO UPDATE SET
+      used = CASE WHEN limits.resets_at <= ? THEN 1 ELSE limits.used + 1 END,
+      resets_at = CASE WHEN limits.resets_at <= ? THEN excluded.resets_at ELSE limits.resets_at END
+    RETURNING used`, id, now + ms, now, now);
+  need(used <= max, "Too many attempts. Please wait a few minutes and try again.", 429);
+}
+
+/* ---------- Admin ---------- */
+const getToken = (req) => String(req.header("cookie") || "").split(/;\s*/).find((c) => c.startsWith(`${COOKIE}=`))?.slice(COOKIE.length + 1);
+const cookie = (req, value, seconds) =>
+  ({ "Set-Cookie": `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=${seconds}${req.https ? "; Secure" : ""}` });
+
+async function signIn(req) {
+  await limit("login", req, 8, 15 * MINUTE);
+  need(await hasPassword(), CLOUD
+    ? "No admin password yet. Add ADMIN_PASSWORD (10 or more characters) in Vercel, then redeploy."
+    : "No admin password yet. Close the server and run start.bat to set one.", 403);
+  const { password } = await readJson(req);
+  need(typeof password === "string" && password.length <= 200 && (await checkPassword(password)), "Wrong password.", 401);
+
+  const now = Date.now();
+  await db.run("DELETE FROM sessions WHERE expires < ?", now);
+  await db.run("DELETE FROM limits WHERE resets_at < ?", now);
+  const token = crypto.randomBytes(32).toString("base64url");
+  await db.run("INSERT INTO sessions (token_hash, expires) VALUES (?, ?)", hashToken(token), now + SESSION_MS);
+  return reply({ ok: true }, cookie(req, token, SESSION_MS / 1000));
+}
+
+async function requireAdmin(req) {
+  const token = getToken(req);
+  const session = token && await db.one("SELECT expires FROM sessions WHERE token_hash = ? AND expires > ?", hashToken(token), Date.now());
+  need(session, "Please sign in.", 401);
+}
+
+async function adminData(req) {
+  const settings = await getSettings();
+  const orders = await db.all("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500");
+  const products = await db.all("SELECT * FROM products ORDER BY sort, id");
+  const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(total), 0) AS revenue,
+    COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders WHERE payment = 'paid' AND live = ?`, LIVE ? 1 : 0);
+  return {
+    stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: CATEGORIES, statuses: STATUSES,
+    orders: orders.map((o) => ({ ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : {} })),
+    products: products.map(toProduct),
+    settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
+    payments: {
+      checklist: paymentChecklist(settings, req.https), ready: paymentsReady(settings, req.https),
+      mode: STRIPE_KEY ? (LIVE ? "live" : "test") : "off",
+    },
+  };
+}
+
+async function saveSettings(b) {
+  const cents = b.shipping === "" || b.shipping === null ? NaN : Math.round(Number(b.shipping) * 100);
+  need(Number.isSafeInteger(cents) && cents >= 0 && cents <= 100_000, "Enter a delivery fee from CAD 0 to CAD 1,000.");
+  need(b.tax === "none" || b.tax === "stripe", "Choose a tax option.");
+  await db.transaction(async (t) => {
+    await setSetting("shipping_cents", cents, t);
+    await setSetting("tax_mode", b.tax, t);
+    await setSetting("payments_on", b.on === true, t);
+  });
+}
+
+async function admin(req, route) {
+  const { method } = req;
+  if (method !== "GET") sameOrigin(req);
+  if (route === "/login" && method === "POST") return signIn(req);
+  await requireAdmin(req);
+
+  if (route === "/logout" && method === "POST") {
+    await db.run("DELETE FROM sessions WHERE token_hash = ?", hashToken(getToken(req)));
+    return reply({ ok: true }, cookie(req, "", 0));
+  }
+  if (route === "/data" && method === "GET") return reply(await adminData(req));
+  if (route === "/settings" && method === "PUT") {
+    await saveSettings(await readJson(req));
+    return reply({ ok: true });
+  }
+  if (route === "/upload" && method === "POST") return reply({ path: await savePhoto(await req.readBody(MAX_BYTES)) });
+
+  const order = route.match(/^\/orders\/(BB-[0-9A-F]{10})$/)?.[1];
+  if (order && method === "PUT") {
+    const { status } = await readJson(req);
+    need(STATUSES.includes(status), "Unknown order status.");
+    need(await db.run("UPDATE orders SET status = ? WHERE id = ?", status, order), "Order not found.", 404);
+    return reply({ ok: true });
+  }
+
+  if (route === "/products" && method === "POST") {
+    const id = `n${crypto.randomBytes(4).toString("hex")}`;
+    await addProduct(id, await cleanProduct(await readJson(req)));
+    return reply({ id });
+  }
+  const product = route.match(/^\/products\/(\w{1,20})$/)?.[1];
+  if (product && method === "PUT") {
+    const body = await readJson(req);
+    const old = await db.one("SELECT * FROM products WHERE id = ?", product);
+    need(old, "Product not found.", 404);
+    need(await updateProduct(product, await cleanProduct(body, old)), "Product not found.", 404);
+    return reply({ ok: true });
+  }
+  if (product && method === "DELETE") {
+    need(await db.run("DELETE FROM products WHERE id = ?", product), "Product not found.", 404);
+    return reply({ ok: true });
+  }
+  throw new HttpError(404, "Not found.");
+}
+
+/* ---------- Shop ---------- */
+async function checkout(req) {
+  sameOrigin(req);
+  await limit("checkout", req, 20, 10 * MINUTE);
+  const settings = await getSettings();
+  need(paymentsReady(settings, req.https), "Online payment isn't available right now. Please contact us to order.", 503);
+  // Customers come back to the same address they ordered from. sameOrigin has already checked it.
+  return reply({ url: await createCheckout(await readJson(req), settings, req.header("origin")) });
+}
+
+async function orderState(req) {
+  await limit("order", req, 30, 10 * MINUTE);
+  const sessionId = req.query.get("session_id") || "";
+  need(/^cs_\w{5,200}$/.test(sessionId), "Order not found.", 404);
+  const order = await syncSession(sessionId);
+  need(order, "Order not found.", 404);
+  return reply({ id: order.id, payment: order.payment }); // no personal details here
+}
+
+async function route(req) {
+  const { method, route: path } = req;
+  const get = method === "GET" || method === "HEAD";
+
+  if (!DATABASE_READY) {
+    // Online, before a database is connected: the shop works, with orders by email.
+    if (path === "/api/products" && get) return reply(await shopProducts());
+    if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
+    throw new HttpError(503, "This isn't ready yet. Connect a database in Vercel, then redeploy.");
+  }
+  await ready();
+
+  if (path.startsWith("/api/admin/")) return admin(req, path.slice("/api/admin".length));
+  if (path === "/api/stripe/webhook" && method === "POST") {
+    await handleWebhook(await req.readBody(1_000_000), req.header("stripe-signature"));
+    return reply({ received: true });
+  }
+  if (path === "/api/checkout" && method === "POST") return checkout(req);
+  if (path === "/api/order" && method === "GET") return orderState(req);
+  if (path === "/api/products" && get) return reply(await shopProducts());
+  if (path === "/api/config" && get) {
+    const settings = await getSettings();
+    return reply({ payments: paymentsReady(settings, req.https), shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe" });
+  }
+  throw new HttpError(404, "Not found.");
+}
+
+/** Always returns an answer. Visitors only see the messages written for them, never details of an error. */
+async function handleApi(req) {
+  const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
+  try {
+    const answer = await route(req);
+    return { ...answer, headers: { ...headers, ...answer.headers }, body: JSON.stringify(answer.body) };
+  } catch (e) {
+    const expected = e instanceof HttpError;
+    if (!expected) console.error(`${req.method} ${req.route}: ${e.message}`);
+    return {
+      status: expected ? e.status : 500, headers,
+      body: JSON.stringify({ error: expected ? e.message : "Something went wrong. Please try again." }),
+    };
+  }
+}
+
+module.exports = { handleApi };

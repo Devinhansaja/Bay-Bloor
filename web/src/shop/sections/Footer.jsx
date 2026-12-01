@@ -2,6 +2,7 @@ import { cx } from "../../shared/format.js";
 import { useInView } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
+import { ChristmasCredit } from "../christmas/ChristmasSection.jsx";
 import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
 import { Lines, Reveal } from "../PageEffects.jsx";
 import { FilterLink } from "../ShopContext.jsx";
@@ -78,6 +79,7 @@ export function Footer() {
           <p>© 2026 Bay &amp; Bloor Designers Inc.</p>
         </nav>
       </div>
+      <ChristmasCredit />
       <p ref={wordmark} className={cx("wordmark", seen && "in")} aria-hidden="true">BAY &amp; BLOOR</p>
     </footer>
   );

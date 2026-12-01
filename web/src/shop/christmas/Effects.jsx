@@ -1,0 +1,126 @@
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useReducedMotion } from "../../shared/hooks.js";
+import { christmas } from "./season.js";
+
+/* ---------- On and off, remembered for next time ---------- */
+const KEY = "bayandbloor-christmas-effects";
+const listeners = new Set();
+const subscribe = (notify) => { listeners.add(notify); return () => listeners.delete(notify); };
+let on = true;
+try { on = localStorage.getItem(KEY) !== "off"; } catch { /* storage unavailable */ }
+
+function setOn(next) {
+  on = next;
+  try { localStorage.setItem(KEY, on ? "on" : "off"); } catch { /* storage unavailable */ }
+  listeners.forEach((notify) => notify());
+}
+const useEffectsOn = () => useSyncExternalStore(subscribe, () => on);
+
+/* ---------- Snow ---------- */
+const SNOW = { light: "rgb(120 150 185 / .5)", dark: "rgb(255 255 255 / .7)", night: "rgb(236 214 178 / .4)" };
+
+function Snow() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const canvas = ref.current;
+    const context = canvas.getContext("2d");
+    let width = 0, height = 0, flakes = [], frame = 0, last = 0;
+
+    const newFlake = (y) => ({
+      x: Math.random() * width, y, size: 1 + Math.random() * 2.4, speed: 18 + Math.random() * 34, sway: Math.random() * Math.PI * 2,
+    });
+    const resize = () => {
+      if (innerWidth === width && Math.abs(innerHeight - height) < 120 && flakes.length) return; // a phone's toolbar moved
+      const sharpness = Math.min(devicePixelRatio || 1, 1.5);
+      width = innerWidth;
+      height = innerHeight;
+      canvas.width = width * sharpness;
+      canvas.height = height * sharpness;
+      context.setTransform(sharpness, 0, 0, sharpness, 0, 0);
+      flakes = Array.from({ length: Math.min(70, Math.round(width / 16)) }, () => newFlake(Math.random() * height));
+    };
+    const draw = (now) => {
+      const seconds = Math.min((now - last) / 1000, 0.05); // no jump after the tab was hidden
+      last = now;
+      context.clearRect(0, 0, width, height);
+      context.fillStyle = SNOW[document.documentElement.dataset.theme] || SNOW.light;
+      for (const flake of flakes) {
+        flake.y += flake.speed * seconds;
+        flake.sway += seconds;
+        if (flake.y > height + 5) Object.assign(flake, newFlake(-5));
+        context.beginPath();
+        context.arc(flake.x + Math.sin(flake.sway) * 14, flake.y, flake.size, 0, Math.PI * 2);
+        context.fill();
+      }
+      frame = requestAnimationFrame(draw);
+    };
+
+    resize();
+    addEventListener("resize", resize);
+    frame = requestAnimationFrame(draw);
+    return () => { removeEventListener("resize", resize); cancelAnimationFrame(frame); };
+  }, []);
+  return <canvas ref={ref} className="snow" aria-hidden="true" />;
+}
+
+/* ---------- Santa's sleigh ---------- */
+const FIRST_FLIGHT = 3_000;
+const NEXT_FLIGHT = 16_000;
+const CHECK_AGAIN = 1_500;
+const SPARKLES = [0, 1, 2, 3, 4, 5, 6, 7];
+
+function Flights() {
+  const ref = useRef(null);
+  const [flight, setFlight] = useState({ number: 0, flying: false });
+
+  useEffect(() => {
+    if (flight.flying) return undefined;
+    let onScreen = false, timer;
+    const watcher = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }, { threshold: 0.3 });
+    watcher.observe(ref.current);
+    const wait = (ms) => {
+      timer = setTimeout(() => {
+        // Fly only while someone can see this section, and no window such as the bag is open.
+        if (!onScreen || document.hidden || document.querySelector("dialog[open]")) wait(CHECK_AGAIN);
+        else setFlight((f) => ({ number: f.number + 1, flying: true }));
+      }, ms);
+    };
+    wait(flight.number ? NEXT_FLIGHT : FIRST_FLIGHT);
+    return () => { clearTimeout(timer); watcher.disconnect(); };
+  }, [flight]);
+
+  return (
+    <div ref={ref} className="sleigh-sky" aria-hidden="true">
+      {flight.flying && (
+        <div className="sleigh" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFlight((f) => ({ ...f, flying: false })); }}>
+          <div className="sleigh-wave">
+            {SPARKLES.map((i) => <i key={i} style={{ "--i": i }} />)}
+            <img src="/images/site/santa-sleigh.webp" alt="" width="480" height="216" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Santa flies through a section now and then, behind its words. Put this inside a section that has the "santa-sky" class. */
+export function SantaFlights() {
+  const active = useEffectsOn();
+  const reduced = useReducedMotion();
+  return christmas && active && !reduced ? <Flights /> : null;
+}
+
+/** Snow, and the button that turns the snow and Santa off. Visitors who prefer less motion get neither. */
+export function ChristmasEffects() {
+  const active = useEffectsOn();
+  const reduced = useReducedMotion();
+  if (!christmas || reduced) return null;
+  return (
+    <>
+      {active && <Snow />}
+      <button className="xmas-toggle" aria-pressed={active} aria-label="Christmas effects" title={active ? "Turn off snow and Santa" : "Turn on snow and Santa"}
+        onClick={() => setOn(!active)}><span aria-hidden="true">❄</span></button>
+    </>
+  );
+}
+

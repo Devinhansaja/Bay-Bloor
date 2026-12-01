@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { ToastHost } from "../shared/toast.jsx";
+import { ChristmasSection } from "./christmas/ChristmasSection.jsx";
+import { ChristmasEffects } from "./christmas/Effects.jsx";
 import { Categories, Circles, Promos, Ticker } from "./sections/Collections.jsx";
 import Contact from "./sections/Contact.jsx";
 import Details from "./sections/Details.jsx";
@@ -34,6 +36,7 @@ export default function App() {
         <Hero onOpenLookbook={() => setLookbookOpen(true)} />
         <Circles />
         <Ticker />
+        <ChristmasSection />
         <Showcase />
         <Categories />
         <Promos />
@@ -46,6 +49,7 @@ export default function App() {
         <Newsletter />
       </main>
       <Footer />
+      <ChristmasEffects />
 
       <QuickView />
       <LookbookDialog open={lookbookOpen} onClose={() => setLookbookOpen(false)} />

@@ -1,5 +1,7 @@
 import { money } from "../shared/format.js";
 
+export { photoUrl } from "../shared/format.js";
+
 export const EMAIL = "info@bayandbloordesigners.com";
 export const PHONE = "+1 647-515-7589";
 export const PHONE_LINK = "tel:+16475157589";
@@ -10,7 +12,6 @@ export const NO_SIZE = "To confirm"; // the product has no sizes listed, so the 
 export const hasPrice = (p) => p.price > 0; // without a price, customers ask by email instead of buying
 export const priceText = (p) => (hasPrice(p) ? money(p.price) : "Contact us for price");
 export const photoOf = (p) => p.photos[0] || "images/logo.png";
-export const photoUrl = (path) => `/${path}`;
 export const coloursOf = (p) => p.colours || [];
 export const maxOf = (p) => p.max ?? MAX_PER_PRODUCT; // the most one customer can order, from the stock count
 export const itemNumber = (p) => p.tagNo || p.id;

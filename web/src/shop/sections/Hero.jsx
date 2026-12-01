@@ -3,6 +3,7 @@ import { cx, pad } from "../../shared/format.js";
 import { useAutoplay } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { photoOf, photoUrl, priceText } from "../catalogue.js";
+import { SantaFlights } from "../christmas/Effects.jsx";
 import { magnetic } from "../effects.js";
 import { Lines } from "../PageEffects.jsx";
 import { useShop } from "../ShopContext.jsx";
@@ -40,7 +41,8 @@ export default function Hero({ onOpenLookbook }) {
 
   const copy = SLIDES[shown];
   return (
-    <section ref={ref} className="hero" id="home" aria-roledescription="carousel" aria-label="Featured collections">
+    <section ref={ref} className="hero santa-sky" id="home" aria-roledescription="carousel" aria-label="Featured collections">
+      <SantaFlights />
       <div className="hero-media">
         {SLIDES.map((s, i) => <img key={s.image} className={i === slide ? "active" : undefined} src={s.image} alt={s.alt} />)}
         <button className="hotspot" aria-label="Shop this look" aria-expanded={lookOpen} onClick={() => setLookOpen(!lookOpen)}>+</button>

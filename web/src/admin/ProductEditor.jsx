@@ -1,10 +1,10 @@
 import { useRef, useState } from "react";
 import Dialog from "../shared/Dialog.jsx";
-import { cx } from "../shared/format.js";
+import { cx, photoUrl } from "../shared/format.js";
 import { toast } from "../shared/toast.jsx";
 import { api } from "./api.js";
+import { shrinkPhoto } from "./shrinkPhoto.js";
 
-const MAX_FILE = 8 * 1024 * 1024;
 const without = (list, index) => list.filter((_, i) => i !== index);
 
 const startValues = (p) => ({
@@ -67,7 +67,7 @@ function Photos({ photos, setPhotos, max, uploading, onUpload }) {
       <div className="photos">
         {photos.map((photo, i) => (
           <div key={photo} className="photo">
-            <img src={`/${photo}`} alt={`Photo ${i + 1}`} />
+            <img src={photoUrl(photo)} alt={`Photo ${i + 1}`} />
             <div>
               {i === 0
                 ? <span>Main</span>
@@ -86,7 +86,7 @@ function Photos({ photos, setPhotos, max, uploading, onUpload }) {
 }
 
 /** `product` is null when adding a new one. */
-export default function ProductEditor({ product, categories, maxPhotos, onClose, onSaved }) {
+export default function ProductEditor({ product, categories, maxPhotos, maxPhotoBytes, onClose, onSaved }) {
   const [values, setValues] = useState(() => startValues(product));
   const [colours, setColours] = useState(product?.colours || []);
   const [colourText, setColourText] = useState("");
@@ -110,8 +110,7 @@ export default function ProductEditor({ product, categories, maxPhotos, onClose,
     try {
       for (const file of files) {
         if (count >= maxPhotos) { toast(`You can add up to ${maxPhotos} photos`); break; }
-        if (file.size > MAX_FILE) { toast(`${file.name} is larger than 8 MB`); continue; }
-        const { path } = await api("POST", "/upload", file);
+        const { path } = await api("POST", "/upload", await shrinkPhoto(file, maxPhotoBytes));
         setPhotos((list) => [...list, path]);
         count++;
       }

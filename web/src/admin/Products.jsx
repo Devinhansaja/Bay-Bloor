@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { cx, money } from "../shared/format.js";
+import { cx, money, photoUrl } from "../shared/format.js";
 import { toast } from "../shared/toast.jsx";
 import { order as inOrder } from "./helpers.jsx";
 import ProductEditor from "./ProductEditor.jsx";
@@ -36,7 +36,7 @@ export default function Products({ data, refresh }) {
       <div className="grid">
         {list.map((p, i) => (
           <button key={p.id} className={cx("item", !p.visible && "off")} style={inOrder(i)} onClick={() => setEditing({ product: p })}>
-            <img src={`/${p.photos[0]}`} alt="" loading="lazy" />
+            <img src={photoUrl(p.photos[0])} alt="" loading="lazy" />
             <span>
               <b>{p.name}</b>
               {p.tagNo && <small>#{p.tagNo}</small>}
@@ -49,7 +49,7 @@ export default function Products({ data, refresh }) {
         {list.length === 0 && <p className="empty">No products found.</p>}
       </div>
       {editing && (
-        <ProductEditor product={editing.product} categories={data.categories} maxPhotos={data.maxPhotos}
+        <ProductEditor product={editing.product} categories={data.categories} maxPhotos={data.maxPhotos} maxPhotoBytes={data.maxPhotoBytes}
           onClose={() => setEditing(null)} onSaved={onSaved} />
       )}
     </>
