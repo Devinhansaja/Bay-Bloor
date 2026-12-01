@@ -1,0 +1,548 @@
+[
+  {
+    "id": "442",
+    "name": "Rayon Suit Jacket – Greenish Blue",
+    "price": 189.99,
+    "photos": [
+      "images/products/442-1.jpg"
+    ],
+    "sizes": [
+      "L"
+    ],
+    "tags": [
+      "featured",
+      "men",
+      "business"
+    ],
+    "desc": "Designed by Bay & Bloor Designers. Double-breasted greenish blue suit jacket with a shawl lapel and 2 front frog buttons. Each sleeve has 4 buttons, and the right side has double pockets.",
+    "tagNo": "20260801J",
+    "colours": [
+      "Greenish Blue"
+    ]
+  },
+  {
+    "id": "473",
+    "name": "Ladies Tailored Blazer",
+    "price": 129.99,
+    "photos": [
+      "images/products/473-1.jpg"
+    ],
+    "sizes": [
+      "S"
+    ],
+    "tags": [
+      "featured",
+      "women",
+      "business"
+    ],
+    "desc": "Tailored blazer for women."
+  },
+  {
+    "id": "475",
+    "name": "100% Cotton Batik Shirt",
+    "price": 15,
+    "photos": [
+      "images/products/475-1.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "featured",
+      "men",
+      "batik"
+    ],
+    "desc": "Batik shirt in 100% cotton."
+  },
+  {
+    "id": "560",
+    "name": "Fitness & Yoga Dress",
+    "price": 36.99,
+    "photos": [
+      "images/products/560-1.jpg",
+      "images/products/560-2.jpg",
+      "images/products/560-3.jpg",
+      "images/products/560-4.jpg",
+      "images/products/560-5.jpg",
+      "images/products/560-6.jpg",
+      "images/products/560-7.jpg",
+      "images/products/560-8.jpg",
+      "images/products/560-9.jpg",
+      "images/products/560-10.jpg",
+      "images/products/560-11.jpg",
+      "images/products/560-12.jpg",
+      "images/products/560-13.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "featured",
+      "women",
+      "yoga"
+    ],
+    "desc": "Fitness and yoga dress. Shown in lilac, white and blue."
+  },
+  {
+    "id": "470",
+    "name": "100% Cotton Made to Last T-Shirt",
+    "price": 39.99,
+    "photos": [
+      "images/products/470-1.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "featured",
+      "men",
+      "casual"
+    ],
+    "desc": "100% cotton T-shirt, shown with a Niagara Falls print."
+  },
+  {
+    "id": "468",
+    "name": "Ladies Pant",
+    "price": 109.99,
+    "photos": [
+      "images/products/468-1.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "featured",
+      "women",
+      "business"
+    ],
+    "desc": "Tailored pants for women.",
+    "tagNo": "20260801LP",
+    "colours": []
+  },
+  {
+    "id": "450",
+    "name": "Rayon Suit Jacket – Red Stripe",
+    "price": 189.99,
+    "photos": [
+      "images/products/450-1.jpg",
+      "images/products/450-2.jpg"
+    ],
+    "sizes": [
+      "L"
+    ],
+    "tags": [
+      "featured",
+      "men",
+      "business"
+    ],
+    "desc": "Rayon suit jacket, red striped on blackish brown.",
+    "tagNo": "20260802J",
+    "colours": [
+      "Red Stripes on Blackish Brown"
+    ]
+  },
+  {
+    "id": "580",
+    "name": "Fitness & Yoga Body Suit with Back Straps",
+    "price": 38.99,
+    "photos": [
+      "images/products/580-1.jpg",
+      "images/products/580-2.jpg",
+      "images/products/580-3.jpg",
+      "images/products/580-4.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "featured",
+      "women",
+      "yoga"
+    ],
+    "desc": "Fitness and yoga body suit with back straps. Shown in four colours."
+  },
+  {
+    "id": "448",
+    "name": "Rayon Vest – Greenish Blue",
+    "price": 89.99,
+    "photos": [
+      "images/products/448-1.jpg",
+      "images/products/448-2.jpg"
+    ],
+    "sizes": [
+      "Chest 42\" / Height 26\""
+    ],
+    "tags": [
+      "men",
+      "business"
+    ],
+    "desc": "Professional and business wear. Rayon vest in greenish blue.",
+    "tagNo": "20260801V",
+    "colours": [
+      "Greenish Blue"
+    ]
+  },
+  {
+    "id": "452",
+    "name": "Rayon Vest – Red Stripe",
+    "price": 89.99,
+    "photos": [
+      "images/products/452-1.jpg"
+    ],
+    "sizes": [
+      "Chest 42\" / Height 26\""
+    ],
+    "tags": [
+      "men",
+      "business"
+    ],
+    "desc": "Professional and business wear. Rayon vest with red stripes on blackish brown.",
+    "tagNo": "20260802V",
+    "colours": [
+      "Red Stripes on Blackish Brown"
+    ]
+  },
+  {
+    "id": "466",
+    "name": "Men's Short Sleeve Shirt – White",
+    "price": 49.99,
+    "photos": [
+      "images/products/466-1.jpg"
+    ],
+    "sizes": [
+      "42"
+    ],
+    "tags": [
+      "men",
+      "business"
+    ],
+    "desc": "White short sleeve shirt for men."
+  },
+  {
+    "id": "477",
+    "name": "100% Cotton Men's Short Sleeve",
+    "price": 49.99,
+    "photos": [
+      "images/products/477-1.jpg"
+    ],
+    "sizes": [
+      "41",
+      "42"
+    ],
+    "tags": [
+      "men"
+    ],
+    "desc": "White short sleeve shirt in 100% cotton."
+  },
+  {
+    "id": "555",
+    "name": "Fitness & Yoga Body Suit with White Stripes",
+    "price": 35.98,
+    "rating": 4,
+    "reviews": 4,
+    "photos": [
+      "images/products/555-1.jpg",
+      "images/products/555-2.jpg",
+      "images/products/555-3.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "women",
+      "yoga"
+    ],
+    "desc": "Fitness and yoga body suit with white stripes. Shown in three colours."
+  },
+  {
+    "id": "541",
+    "name": "Fitness & Yoga Top",
+    "price": 29.99,
+    "photos": [
+      "images/products/541-2.jpg",
+      "images/products/541-8.jpg",
+      "images/products/541-6.jpg",
+      "images/products/541-1.jpg",
+      "images/products/541-7.jpg",
+      "images/products/541-5.jpg",
+      "images/products/541-3.jpg",
+      "images/products/541-4.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "women",
+      "yoga"
+    ],
+    "desc": "Fitness and yoga top. Please confirm your colour when ordering."
+  },
+  {
+    "id": "479",
+    "name": "Leggings",
+    "price": 30.99,
+    "photos": [
+      "images/products/479-1.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "women",
+      "yoga"
+    ],
+    "desc": "Leggings, shown in red."
+  },
+  {
+    "id": "575",
+    "name": "Fitness & Yoga Shorts",
+    "price": 29.99,
+    "photos": [
+      "images/products/575-4.jpg",
+      "images/products/575-1.jpg",
+      "images/products/575-2.jpg",
+      "images/products/575-3.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "women",
+      "yoga"
+    ],
+    "desc": "Fitness and yoga shorts. Shown in four colours."
+  },
+  {
+    "id": "549",
+    "name": "Fitness & Yoga Leggings",
+    "price": 30.99,
+    "photos": [
+      "images/products/549-1.jpg",
+      "images/products/549-2.jpg",
+      "images/products/549-3.jpg",
+      "images/products/549-4.jpg",
+      "images/products/549-5.jpg"
+    ],
+    "sizes": [],
+    "tags": [
+      "women",
+      "yoga"
+    ],
+    "desc": "Please confirm the style and colour when ordering."
+  },
+  {
+    "price": 110.99,
+    "sizes": [
+      "Waist 36\" / Height 40\""
+    ],
+    "id": "20260801P",
+    "name": "Rayon Pant – Greenish Blue",
+    "photos": [
+      "images/products/20260801P-1.jpg"
+    ],
+    "tags": [
+      "featured",
+      "men",
+      "business"
+    ],
+    "desc": "Professional and business wear. Rayon pant in greenish blue.",
+    "tagNo": "20260801P",
+    "colours": [
+      "Greenish Blue"
+    ]
+  },
+  {
+    "price": 110.99,
+    "sizes": [
+      "Waist 36\" / Height 40\""
+    ],
+    "id": "20260802P",
+    "name": "Rayon Pant – Red Stripe",
+    "photos": [
+      "images/products/20260802P-1.jpg"
+    ],
+    "tags": [
+      "featured",
+      "men",
+      "business"
+    ],
+    "desc": "Professional and business wear. Rayon pant with red stripes on blackish brown.",
+    "tagNo": "20260802P",
+    "colours": [
+      "Red Stripes on Blackish Brown"
+    ]
+  },
+  {
+    "price": 89.99,
+    "sizes": [
+      "Waist 32\" / Height 15\""
+    ],
+    "id": "20260801S",
+    "name": "Rayon Skirt – Red Stripe",
+    "photos": [
+      "images/products/20260801S-1.jpg",
+      "images/products/20260801S-2.jpg"
+    ],
+    "tags": [
+      "featured",
+      "women",
+      "business"
+    ],
+    "desc": "Professional and business wear. Rayon skirt with red stripes on blackish brown. Price is for the skirt only.",
+    "tagNo": "20260801S",
+    "colours": [
+      "Red Stripes on Blackish Brown"
+    ]
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "latin_fringe",
+    "name": "Pink Fringe Dance Dress",
+    "photos": [
+      "images/products/latin-fringe-1.jpg",
+      "images/products/latin-fringe-2.jpg",
+      "images/products/latin-fringe-3.jpg",
+      "images/products/latin-fringe-4.jpg"
+    ],
+    "tags": [
+      "featured",
+      "women",
+      "ballroom"
+    ],
+    "desc": "Pink dance dress with layered fringe. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "peach_dress",
+    "name": "Blush Textured Dress",
+    "photos": [
+      "images/products/peach-dress-1.jpg",
+      "images/products/peach-dress-2.jpg"
+    ],
+    "tags": [
+      "featured",
+      "women",
+      "ballroom"
+    ],
+    "desc": "Blush dress with a V-neck, fringe-style texture and a long draped side. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "red_gown",
+    "name": "Red Long Sleeve Evening Dress",
+    "photos": [
+      "images/products/red-gown-1.jpg"
+    ],
+    "tags": [
+      "featured",
+      "women"
+    ],
+    "desc": "Long red evening dress with long sleeves, gathered detail and a side slit. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "red_bow_gown",
+    "name": "Red Gown with Bow and Sheer Cover",
+    "photos": [
+      "images/products/red-bow-gown-1.jpg"
+    ],
+    "tags": [
+      "women"
+    ],
+    "desc": "Long red gown with a front bow, shown with a sheer patterned cover. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "pink_lace",
+    "name": "Bright Pink Lace Dress",
+    "photos": [
+      "images/products/pink-lace-1.jpg"
+    ],
+    "tags": [
+      "women"
+    ],
+    "desc": "Bright pink dress with lace sleeves, an uneven hem and a long sheer drape. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "navy_dress",
+    "name": "Navy Dress with Side Drape",
+    "photos": [
+      "images/products/navy-dress-1.jpg"
+    ],
+    "tags": [
+      "women"
+    ],
+    "desc": "Short navy dress with a sweetheart neckline and a sheer side drape. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "floral_dress",
+    "name": "Red Floral Sleeveless Dress",
+    "photos": [
+      "images/products/floral-dress-1.jpg"
+    ],
+    "tags": [
+      "women"
+    ],
+    "desc": "Short sleeveless dress with a red floral pattern. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "green_suit",
+    "name": "Ladies Green Pant Suit",
+    "photos": [
+      "images/products/green-suit-1.jpg"
+    ],
+    "tags": [
+      "featured",
+      "women",
+      "business"
+    ],
+    "desc": "Green jacket with matching wide-leg pants. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "beige_outfit",
+    "name": "Beige Jacket and Pant Outfit",
+    "photos": [
+      "images/products/beige-outfit-1.jpg"
+    ],
+    "tags": [
+      "women",
+      "casual"
+    ],
+    "desc": "Beige jacket and pants, shown with a burgundy top and a cream scarf. Contact us for the price, sizes and which pieces are included."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "holiday_dress",
+    "name": "Red and White Holiday Dress",
+    "photos": [
+      "images/products/holiday-dress-1.jpg"
+    ],
+    "tags": [
+      "women"
+    ],
+    "desc": "Red and white holiday dress with fringe at the waist, shown with a matching hat. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "sailor_costume",
+    "name": "Sailor-Style Costume",
+    "photos": [
+      "images/products/sailor-costume-1.jpg"
+    ],
+    "tags": [
+      "women"
+    ],
+    "desc": "White top with a blue collar and red bow, and a blue pleated skirt. Contact us for the price, size and details."
+  },
+  {
+    "price": 0,
+    "sizes": [],
+    "id": "blue_top",
+    "name": "One-Shoulder Yoga Top – Blue",
+    "photos": [
+      "images/products/blue-top-1.jpg"
+    ],
+    "tags": [
+      "women",
+      "yoga"
+    ],
+    "desc": "Blue one-shoulder yoga top. Contact us for the price, size and details."
+  }
+]

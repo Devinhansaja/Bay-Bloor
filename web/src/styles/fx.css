@@ -1,0 +1,65 @@
+/* Extra animations: flight to the bag, intro, tilt, coin and gold confetti. Pairs with fx.js */
+
+/* Flight to the bag: a popover, so it always sits above the page and open windows */
+.flyer { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
+.flyer div { width: 100%; height: 100%; }
+.flyer img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; border: 3px solid #d8b25a; border-radius: 16px; box-shadow: 0 24px 50px rgb(40 25 5 / .4); }
+.spark { position: fixed; left: 0; top: 0; z-index: 70; width: 7px; height: 7px; margin: -3.5px; border-radius: 50%; background: #d8a93c; pointer-events: none; }
+#cartBtn.landed svg { animation: bag-swing .7s; transform-origin: 50% 0; }
+#cartBtn.landed .badge { animation: badge-pop .5s; background: var(--star); }
+#cartBtn.landed::before { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--star); animation: bag-ring .7s ease-out both; }
+@keyframes bag-swing { 20% { rotate: 18deg; } 40% { rotate: -14deg; } 60% { rotate: 9deg; } 80% { rotate: -5deg; } }
+@keyframes badge-pop { 40% { scale: 1.8; } }
+@keyframes bag-ring { to { scale: 1.9; opacity: 0; } }
+
+/* Opening screen, once per visit */
+.intro { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: radial-gradient(circle, #33260f, #0d0b09 65%); perspective: 900px; pointer-events: none; animation: intro-out .8s cubic-bezier(.7, 0, .2, 1) 1.4s forwards; }
+.intro img { height: min(46vh, 320px); animation: coin-in 1.3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes coin-in { from { transform: rotateY(-540deg) scale(.25); opacity: 0; } }
+@keyframes intro-out { to { clip-path: inset(0 0 100%); visibility: hidden; } }
+
+/* Gold coin */
+.coin { height: 130px; width: auto; margin: 0 auto 22px; animation: coin-turn 7s ease-in-out infinite; }
+@keyframes coin-turn { 0%, 55% { transform: perspective(700px) rotateY(0); } 100% { transform: perspective(700px) rotateY(360deg); } }
+.header .logo img { transition: transform .9s cubic-bezier(.2, .8, .2, 1); }
+.header .logo:hover img { transform: perspective(400px) rotateY(360deg); }
+
+/* Slow zoom on the hero, shine on buttons, flowing gold name */
+/* Zoom from the faded edge, so the fade stays in view */
+.hero-media img { transform-origin: 0 50%; }
+@media (max-width: 900px) { .hero-media img { transform-origin: 50% 100%; } }
+.hero-media img.active { animation: hero-zoom 9s ease-out both; }
+@keyframes hero-zoom { from { scale: 1.08; } to { scale: 1; } }
+.hero-media { overflow: hidden; }
+.btn { position: relative; overflow: hidden; }
+.btn::after { content: ""; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, rgb(255 222 140 / .45) 50%, transparent 65%); translate: -110% 0; pointer-events: none; }
+.btn:hover::after { translate: 110% 0; transition: translate .7s; }
+.footer .wordmark { background-size: 220% 100%; animation: gold-flow 8s linear infinite alternate; }
+@keyframes gold-flow { to { background-position: 100% 0; } }
+
+/* Cards tilt toward the mouse */
+.product-media { transition: transform .35s, box-shadow .35s; }
+.product-media.tilt { transition-duration: .08s, .35s; box-shadow: 0 22px 40px rgb(50 35 15 / .2); }
+.rail-view { padding-block: 14px; margin-block: -14px; }
+
+/* Circles, category cards and bag lines appear one after another */
+.circles li { animation: pop-in .6s cubic-bezier(.2, 1.4, .4, 1) backwards; animation-delay: calc(.4s + var(--i, 0) * 70ms); }
+@keyframes pop-in { from { opacity: 0; scale: .5; } }
+.js .cats.reveal-cards .cat { clip-path: inset(100% 0 0 0 round 10px); transition: clip-path .9s cubic-bezier(.7, 0, .2, 1); transition-delay: calc(var(--i, 0) * 110ms); }
+.js .cats.reveal-cards.in .cat { clip-path: inset(0 0 0 0 round 10px); }
+.drawer.opening .cart-items li { animation: line-in .5s backwards; animation-delay: calc(.12s + var(--i, 0) * 70ms); }
+@keyframes line-in { from { opacity: 0; translate: 40px 0; } }
+
+/* Bag and order result */
+#noteBox { margin-bottom: 12px; font-size: 13px; }
+#noteBox textarea { width: 100%; margin-top: 5px; padding: 9px 11px; border: 1px solid var(--line); border-radius: 7px; font: inherit; resize: vertical; }
+#checkout.loading svg { animation: bag-spin .8s linear infinite; }
+@keyframes bag-spin { to { rotate: 360deg; } }
+.add-round:disabled { opacity: .45; pointer-events: none; font-size: 11px; }
+.thanks { width: min(480px, 92vw); padding: 44px 34px; text-align: center; }
+.thanks h2 { margin-bottom: 12px; }
+.thanks p { color: var(--muted); margin-bottom: 24px; }
+.gold-rain { position: fixed; inset: 0; width: 100vw; height: 100vh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; background: none; overflow: hidden; pointer-events: none; }
+.gold-rain i { position: absolute; top: -20px; width: 8px; height: 14px; }
+
+@media (prefers-reduced-motion: reduce) { .intro, .flyer, .spark { display: none !important; } }

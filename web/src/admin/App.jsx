@@ -1,0 +1,87 @@
+import { useCallback, useEffect, useState } from "react";
+import { cx } from "../shared/format.js";
+import ThemePicker from "../shared/theme.jsx";
+import { ToastHost, toast } from "../shared/toast.jsx";
+import { api, onSignedOut } from "./api.js";
+import Login from "./Login.jsx";
+import Orders from "./Orders.jsx";
+import Products from "./Products.jsx";
+import Settings from "./Settings.jsx";
+
+const TABS = [["Orders", Orders], ["Products", Products], ["Settings", Settings]];
+
+function Dashboard({ data, refresh, onSignOut }) {
+  const [tab, setTab] = useState(0);
+  const [entering, setEntering] = useState(true);
+
+  // Cards come in one after another when a tab opens, but not while searching.
+  useEffect(() => {
+    setEntering(true);
+    const timer = setTimeout(() => setEntering(false), 1500);
+    return () => clearTimeout(timer);
+  }, [tab]);
+
+  return (
+    <div className="app">
+      <aside>
+        <div className="brand"><img src="/images/logo.png" alt="" /><span>Bay &amp; Bloor<small>Admin</small></span></div>
+        {/* --tab slides the gold highlight */}
+        <nav style={{ "--tab": tab }}>
+          {TABS.map(([label], i) => (
+            <button key={label} className={i === tab ? "active" : undefined} aria-current={i === tab ? "page" : undefined}
+              onClick={() => setTab(i)}>{label}</button>
+          ))}
+        </nav>
+        <div className="aside-foot">
+          <a href="/" target="_blank" rel="noopener">View shop</a>
+          <button onClick={onSignOut}>Sign out</button>
+        </div>
+      </aside>
+      <main>
+        {/* All tabs stay loaded, so searches and unsaved settings are kept */}
+        {TABS.map(([label, Panel], i) => (
+          <section key={label} hidden={i !== tab} className={cx(i === tab && entering && "enter")}>
+            <Panel data={data} refresh={refresh} />
+          </section>
+        ))}
+      </main>
+    </div>
+  );
+}
+
+export default function App() {
+  const [status, setStatus] = useState("loading"); // loading, login or ready
+  const [data, setData] = useState(null);
+  const [startError, setStartError] = useState("");
+
+  const showLogin = useCallback(() => { setData(null); setStatus("login"); }, []);
+  const refresh = useCallback(async () => {
+    setData(await api("GET", "/data"));
+    setStatus("ready");
+  }, []);
+
+  useEffect(() => onSignedOut(showLogin), [showLogin]);
+  useEffect(() => {
+    refresh().catch((err) => {
+      showLogin();
+      if (err.message !== "Please sign in.") setStartError(err.message);
+    });
+  }, [refresh, showLogin]);
+
+  async function signOut() {
+    try {
+      await api("POST", "/logout");
+      setStartError("");
+      showLogin();
+    } catch (err) { toast(err.message); }
+  }
+
+  return (
+    <>
+      {status === "login" && <Login startError={startError} onSignedIn={refresh} />}
+      {status === "ready" && data && <Dashboard data={data} refresh={refresh} onSignOut={signOut} />}
+      <ThemePicker className="theme-btn" />
+      <ToastHost />
+    </>
+  );
+}

@@ -1,0 +1,19 @@
+{
+  "name": "bay-and-bloor-store",
+  "version": "1.0.0",
+  "private": true,
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "build": "vite build --config web/vite.config.mjs",
+    "dev": "vite --config web/vite.config.mjs",
+    "start": "node --disable-warning=ExperimentalWarning server/app.js"
+  },
+  "dependencies": {
+    "@vitejs/plugin-react": "^6.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "vite": "^8.4.0"
+  }
+}

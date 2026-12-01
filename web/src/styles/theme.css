@@ -1,0 +1,57 @@
+/* Theme menu, then Dark and Night colours. Pairs with src/shared/theme.jsx */
+
+@media (max-width: 620px) { .header-actions .call { display: none; } }
+
+/* ---------- Theme menu ---------- */
+#themeBtn svg { display: none; }
+[data-theme="light"] #themeBtn .sun, [data-theme="dark"] #themeBtn .moon, [data-theme="night"] #themeBtn .stars { display: block; animation: theme-icon .6s cubic-bezier(.2, 1.4, .4, 1); }
+@keyframes theme-icon { from { rotate: -120deg; scale: .2; } }
+.theme-menu { position: fixed; inset: 66px max(var(--pad), (100vw - 1280px) / 2) auto auto; margin: 0; width: 190px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--white); color: var(--ink); box-shadow: 0 20px 44px rgb(0 0 0 / .22); }
+.theme-menu:popover-open { animation: rise .25s; }
+.theme-menu button { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 8px; text-align: left; font-size: 14px; }
+.theme-menu button:hover { background: var(--sand); }
+.theme-menu [aria-pressed="true"] { font-weight: 700; color: var(--star); }
+.theme-menu [aria-pressed="true"]::after { content: "✓"; margin-left: auto; }
+
+.theme-changing::view-transition-old(root), .theme-changing::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+/* Swap colours at once, so the circle doesn't reveal half-changed colours. */
+.theme-changing *, .theme-changing *::before, .theme-changing *::after { transition: none !important; }
+
+/* ---------- Dark: black and gold ---------- */
+[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #f4eee4; --white: #1f1c19; --bg: #131110; --sand: #1d1a17; --muted: #aaa198; --line: #38322c; --star: #d8b25a;
+  --photo: #292520; --stage: #1b1815; --head: rgb(19 17 16 / .95); --hover: rgb(255 255 255 / .1);
+}
+/* ---------- Night: dimmer and warmer, easier on the eyes ---------- */
+[data-theme="night"] {
+  color-scheme: dark;
+  --ink: #dcc6a0; --white: #1d150d; --bg: #100b07; --sand: #1a120b; --muted: #a08a6b; --line: #37291a; --star: #c9954a;
+  --photo: #261c12; --stage: #171009; --head: rgb(16 11 7 / .95); --hover: rgb(255 214 150 / .1);
+}
+:is([data-theme="dark"], [data-theme="night"]) {
+  .header:is(.scrolled, .open) { background: var(--head); box-shadow: 0 1px 0 var(--line); }
+  .icon-btn:hover { background: var(--hover); }
+  .hero { background: linear-gradient(100deg, var(--bg) 35%, var(--stage)); }
+  .drop, .zoom-pin { background: var(--stage); }
+  .drop-nav button, .play span { border-color: var(--line); }
+  .product-media, .qv-stage { background: var(--photo); }
+  .circles, .search, .marquee { box-shadow: 0 0 0 1px var(--line); }
+  .countdown, .footer { border-top: 1px solid var(--line); background: #0b0908; }
+  .garment:is([data-pos="-1"], [data-pos="1"]) { opacity: .32; }
+
+  /* These sit on photos or are always dark, so they keep their own colours. */
+  .cat, .footer, .lookbook, .craft-media, .countdown, .product-media, .promo, .dots { --ink: #12100e; --white: #fff; --muted: #5f5a54; }
+  .product-media, .promo { color: var(--ink); }
+  .promo .btn, .quick-add, .tag { color: #fff; }
+}
+[data-theme="night"] {
+  .hero-media img, .circles img, .cat img, .promo img, .product-media img, .garment img, .craft-media img,
+  .look-card img, .zoom-panel img, .newsletter img, .qv-stage img, .thumbs img, .cart-items img, .look img, .lookbook img, .empty img { filter: brightness(.82) sepia(.18); }
+  .promo { background: #a59b8c; --muted: #37322b; }
+  .countdown, .footer { color: #dcc6a0; --white: #ead6b2; }
+}
+
+/* Slide numbers stay readable on light and dark photos */
+.hero .dots { padding: 8px 5px; border-radius: 30px; background: rgb(255 255 255 / .78); }
+#noteBox textarea { background: var(--white); color: var(--ink); }

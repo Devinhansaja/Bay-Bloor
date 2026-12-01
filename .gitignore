@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+data/
+*.db
+*.db-*
+node_modules/
+dist/
+*.log
+
+# Kept on this computer only
+.claude/
+images/new/
+images/old-mockup/
+old-html-version/
+images/site/banner-*
+images/site/cat-48.jpg
