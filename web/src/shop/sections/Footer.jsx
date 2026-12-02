@@ -1,6 +1,5 @@
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { ChristmasCredit } from "../christmas/Credit.jsx";
 import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
 import { Lines, Reveal } from "../PageEffects.jsx";
 import { FilterLink, useShop } from "../ShopContext.jsx";
@@ -83,7 +82,10 @@ export function Footer() {
           <p>© 2026 Bay &amp; Bloor Designers Inc.</p>
         </nav>
       </div>
-      <ChristmasCredit />
+      <p className="made-by">
+        Website by
+        <img src="/images/site/gloma.webp" alt="GLOMA International" width="440" height="353" loading="lazy" />
+      </p>
       <p className="wordmark" aria-hidden="true">BAY &amp; BLOOR</p>
     </footer>
   );
