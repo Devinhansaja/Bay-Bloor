@@ -8,7 +8,7 @@ let db = null; // stays empty online until a database is connected
 if (DATABASE_READY) db = CLOUD ? require("./database/postgres.js").open(DATABASE_URL) : require("./database/sqlite.js").open(DATA);
 
 // Raise this when the tables change, so the online database is updated too.
-const VERSION = 4;
+const VERSION = 5;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
@@ -37,7 +37,13 @@ const TABLES = [
   `CREATE TABLE IF NOT EXISTS promos (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
     starts TEXT NOT NULL DEFAULT '', ends TEXT NOT NULL DEFAULT '', photo TEXT NOT NULL DEFAULT '',
-    link TEXT NOT NULL DEFAULT '', button TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL
+    link TEXT NOT NULL DEFAULT '', button TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL,
+    products TEXT NOT NULL DEFAULT '[]'
+  )`,
+  // Gallery photos: shown on the home page and the Gallery page, not for sale.
+  `CREATE TABLE IF NOT EXISTS gallery (
+    id TEXT PRIMARY KEY, photo TEXT NOT NULL, title TEXT NOT NULL DEFAULT '', details TEXT NOT NULL DEFAULT '',
+    visible INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0, created_at BIGINT NOT NULL
   )`,
 ];
 // Columns that stores made with the first version don't have. qty empty: stock isn't counted.
@@ -50,6 +56,8 @@ const ADDED_COLUMNS = [
   ["orders", "stock_short", "INTEGER NOT NULL DEFAULT 0"],
   // How the customer pays: card (Stripe), etransfer, paypal or later
   ["orders", "method", "TEXT NOT NULL DEFAULT 'card'"],
+  // The products an offer is for, as a list of product ids
+  ["promos", "products", "TEXT NOT NULL DEFAULT '[]'"],
 ];
 
 /* ---------- Settings ---------- */

@@ -13,7 +13,7 @@ const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toront
 
 const toPromo = (r) => ({
   id: r.id, kind: r.kind, title: r.title, details: r.details, starts: r.starts, ends: r.ends,
-  photo: r.photo, link: r.link, button: r.button, visible: Boolean(r.visible),
+  photo: r.photo, link: r.link, button: r.button, visible: Boolean(r.visible), products: JSON.parse(r.products || "[]"),
 });
 
 /** What the shop shows now: visible, already started and not yet ended. */
@@ -55,22 +55,29 @@ async function cleanPromo(b) {
   else if (type === "product") need(/^\w{1,20}$/.test(target) && await db.one("SELECT id FROM products WHERE id = ?", target), "Choose a product for the button.");
   else need(link === "", "Choose where the button goes.");
 
+  // The products the offer is for. They show with the offer in the shop.
+  const products = [];
+  for (const id of Array.isArray(b.products) ? b.products.slice(0, 60) : []) {
+    need(typeof id === "string" && /^\w{1,20}$/.test(id) && await db.one("SELECT id FROM products WHERE id = ?", id), "One of the chosen items no longer exists. Please choose the items again.");
+    if (!products.includes(id)) products.push(id);
+  }
+
   return {
-    kind: b.kind, title, details: text(b.details, 600), starts, ends, photo, link,
+    products: JSON.stringify(products), kind: b.kind, title, details: text(b.details, 600), starts, ends, photo, link,
     button: link ? text(b.button, 30) : "", visible: b.visible === false ? 0 : 1,
   };
 }
 
 async function addPromo(values) {
   const id = `p${crypto.randomBytes(4).toString("hex")}`;
-  await db.run(`INSERT INTO promos (id, kind, title, details, starts, ends, photo, link, button, visible, created_at)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, values.kind, values.title, values.details, values.starts, values.ends,
-  values.photo, values.link, values.button, values.visible, Date.now());
+  await db.run(`INSERT INTO promos (id, kind, title, details, starts, ends, photo, link, button, visible, created_at, products)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, values.kind, values.title, values.details, values.starts, values.ends,
+  values.photo, values.link, values.button, values.visible, Date.now(), values.products);
   return id;
 }
 
 const updatePromo = (id, v) => db.run(`UPDATE promos SET kind = ?, title = ?, details = ?, starts = ?, ends = ?, photo = ?, link = ?,
-  button = ?, visible = ? WHERE id = ?`, v.kind, v.title, v.details, v.starts, v.ends, v.photo, v.link, v.button, v.visible, id);
+  button = ?, visible = ?, products = ? WHERE id = ?`, v.kind, v.title, v.details, v.starts, v.ends, v.photo, v.link, v.button, v.visible, v.products, id);
 
 const deletePromo = (id) => db.run("DELETE FROM promos WHERE id = ?", id);
 

@@ -50,7 +50,7 @@ export default function Products({ data, refresh }) {
       </div>
       {editing && (
         <ProductEditor product={editing.product} categories={data.categories} maxPhotos={data.maxPhotos} maxPhotoBytes={data.maxPhotoBytes}
-          onClose={() => setEditing(null)} onSaved={onSaved} />
+          onClose={() => setEditing(null)} onSaved={onSaved} refresh={refresh} />
       )}
     </>
   );

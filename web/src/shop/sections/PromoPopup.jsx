@@ -3,7 +3,7 @@ import Dialog from "../../shared/Dialog.jsx";
 import { photoUrl } from "../../shared/format.js";
 import { usePromos } from "../promos.js";
 import { orderReturn, showIntro } from "../startup.js";
-import { PromoButton, promoDates } from "./Offers.jsx";
+import { OfferItems, PromoButton, promoDates } from "./Offers.jsx";
 
 const SEEN_KEY = "bayandbloor-seen-offers";
 function seenList() {
@@ -39,6 +39,7 @@ export default function PromoPopup() {
         <p className="promo-tag">{promo.kind === "event" ? "Event" : "Offer"}{dates && <span> · {dates}</span>}</p>
         <h2 id="promoPopupTitle">{promo.title}</h2>
         {promo.details && <p className="promo-details">{promo.details}</p>}
+        <OfferItems promo={promo} onClick={close} limit={4} />
         <div className="promo-popup-actions">
           <PromoButton promo={promo} onClick={close} />
           <button className="btn light" onClick={close}>No Thanks</button>

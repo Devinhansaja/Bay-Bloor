@@ -4,13 +4,14 @@ import ThemePicker from "../shared/theme.jsx";
 import { ToastHost, toast } from "../shared/toast.jsx";
 import { api, onSignedOut } from "./api.js";
 import Categories from "./Categories.jsx";
+import Gallery from "./Gallery.jsx";
 import Login from "./Login.jsx";
 import Orders from "./Orders.jsx";
 import Products from "./Products.jsx";
 import Promos from "./Promos.jsx";
 import Settings from "./Settings.jsx";
 
-const TABS = [["Orders", Orders], ["Products", Products], ["Categories", Categories], ["Offers & Events", Promos], ["Settings", Settings]];
+const TABS = [["Orders", Orders], ["Products", Products], ["Categories", Categories], ["Offers & Events", Promos], ["Gallery", Gallery], ["Settings", Settings]];
 
 function Dashboard({ data, refresh, onSignOut }) {
   const [tab, setTab] = useState(0);

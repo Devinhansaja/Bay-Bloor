@@ -1,6 +1,8 @@
-import { photoUrl } from "../../shared/format.js";
+import { useRef, useState } from "react";
+import { cx, photoUrl } from "../../shared/format.js";
+import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
-import { isList } from "../catalogue.js";
+import { isList, photoOf, priceText } from "../catalogue.js";
 import { usePromos } from "../promos.js";
 import { useShop } from "../ShopContext.jsx";
 
@@ -26,29 +28,61 @@ export function PromoButton({ promo, onClick }) {
   return null;
 }
 
-/** Offers and events from the admin panel, while they are on. Hidden when there are none. */
-export default function Offers() {
-  const promos = usePromos();
-
-  if (!promos.length) return null;
+/** The items an offer is for, as small cards. Clicking one opens the product. */
+export function OfferItems({ promo, onClick, limit = 8 }) {
+  const { byId, openProduct } = useShop();
+  const items = (promo.products || []).map((id) => byId.get(id)).filter(Boolean);
+  if (!items.length) return null;
   return (
-    <section className="wrap section promos-live" id="offers" aria-labelledby="offersTitle">
-      <div className="section-head">
-        <div><p className="eyebrow">Don't Miss</p><h2 id="offersTitle">Offers &amp; Events</h2></div>
-      </div>
-      <div className="promo-cards">
-        {promos.map((p) => (
-          <article key={p.id} className={p.photo ? "promo-card" : "promo-card no-photo"}>
-            {p.photo && <img src={photoUrl(p.photo)} alt="" loading="lazy" />}
-            <div>
-              <p className="promo-tag">{p.kind === "event" ? "Event" : "Offer"}{promoDates(p) && <span> · {promoDates(p)}</span>}</p>
-              <h3>{p.title}</h3>
-              {p.details && <p className="promo-details">{p.details}</p>}
-              <PromoButton promo={p} />
-            </div>
-          </article>
+    <div className="offer-items">
+      <p className="offer-items-title">{items.length === 1 ? "On offer" : `${items.length} items on offer`}</p>
+      <div className="offer-items-row">
+        {items.slice(0, limit).map((p) => (
+          <button key={p.id} className="offer-item" onClick={() => { onClick?.(); openProduct(p.id); }}>
+            <img src={photoUrl(photoOf(p))} alt="" loading="lazy" />
+            <span>{p.name}<b>{priceText(p)}</b></span>
+          </button>
         ))}
       </div>
+    </div>
+  );
+}
+
+/** Offers and events from the admin panel as a wide banner, one at a time. Hidden when there are none. */
+export default function Offers() {
+  const promos = usePromos();
+  const ref = useRef(null);
+  const [active, setActive] = useState(0);
+  const count = promos.length;
+  const step = (by) => setActive((n) => (n + by + count) % count);
+  useAutoplay(ref, 7000, () => step(1), { restart: active, enabled: count > 1, threshold: 0.2 });
+  const swipe = useSwipe(step, 50);
+
+  if (!count) return null;
+  const p = promos[active % count];
+  const dates = promoDates(p);
+  return (
+    <section ref={ref} className="wrap offer-banner-wrap" id="offers" aria-roledescription="carousel" aria-label="Offers and events" {...(count > 1 ? swipe : {})}>
+      <article key={p.id} className={cx("offer-banner", !p.photo && "no-photo")}>
+        {p.photo && <img className="offer-banner-photo" src={photoUrl(p.photo)} alt="" />}
+        <div className="offer-banner-copy">
+          <p className="promo-tag">{p.kind === "event" ? "Event" : "Offer"}{dates && <span> · {dates}</span>}</p>
+          <h2>{p.title}</h2>
+          {p.details && <p className="promo-details">{p.details}</p>}
+          <PromoButton promo={p} />
+          <OfferItems promo={p} />
+        </div>
+      </article>
+      {count > 1 && (
+        <div className="offer-banner-nav">
+          <button aria-label="Previous offer" onClick={() => step(-1)}>‹</button>
+          {promos.map((x, i) => (
+            <button key={x.id} className={cx("dot", i === active % count && "on")} aria-label={`Show ${x.title}`}
+              aria-current={i === active % count} onClick={() => setActive(i)} />
+          ))}
+          <button aria-label="Next offer" onClick={() => step(1)}>›</button>
+        </div>
+      )}
     </section>
   );
 }

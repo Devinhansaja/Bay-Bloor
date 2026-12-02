@@ -3,6 +3,7 @@ import { cx } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { EMAIL, coloursOf, findProducts, titleFor, hasPrice, photoOf, photoUrl, priceText } from "../catalogue.js";
 import { tilt } from "../effects.js";
+import { useOfferFor } from "../promos.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
 function QuickButton({ product: p, image }) {
@@ -15,7 +16,7 @@ function QuickButton({ product: p, image }) {
   return <button className="quick-add" onClick={() => addToCart(p, { image: image.current })}>Add to Bag</button>;
 }
 
-function ProductCard({ product: p, index }) {
+function ProductCard({ product: p, index, offer }) {
   const { openProduct, wishlist, toggleWish } = useShop();
   const image = useRef(null);
   const saved = wishlist.includes(p.id);
@@ -29,6 +30,7 @@ function ProductCard({ product: p, index }) {
           <Icon name="heart" />
         </button>
         <QuickButton product={p} image={image} />
+        {offer && <span className={cx("offer-tag", p.inStock === false && "low")} title={offer.title}>{offer.kind === "event" ? "Event" : "Offer"}</span>}
       </div>
       <h3>{p.name}</h3>
       <p className="price">{priceText(p)}</p>
@@ -59,6 +61,7 @@ function EmptyMessage() {
 /** The product list for the chosen collection or search. */
 export default function ProductRail() {
   const { products, filter, query, wishlist, cats } = useShop();
+  const offerFor = useOfferFor();
   const list = useMemo(() => findProducts(products, { filter, query, wishlist }, cats), [products, filter, query, wishlist, cats]);
   const term = query.trim();
   const [eyebrow, title] = term ? ["Search", `Results for “${term}”`] : titleFor(filter, cats);
@@ -74,7 +77,7 @@ export default function ProductRail() {
       </div>
       <div className="wrap products" id="products">
         {/* The collection is part of the key, so cards animate in again when it changes */}
-        {list.map((p, i) => <ProductCard key={`${filter}-${p.id}`} product={p} index={i} />)}
+        {list.map((p, i) => <ProductCard key={`${filter}-${p.id}`} product={p} index={i} offer={offerFor.get(p.id)} />)}
       </div>
       {list.length === 0 && <p className="empty wrap"><EmptyMessage /></p>}
     </section>

@@ -4,6 +4,7 @@ import { useScrollFrame } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import ThemePicker from "../../shared/theme.jsx";
 import { PHONE_LINK } from "../catalogue.js";
+import { openGallery, useGallery } from "../gallery.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
 
@@ -22,6 +23,7 @@ export default function Header({ onOpenCart }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("home");
+  const gallery = useGallery();
   const item = (key) => ({ className: active === key ? "active" : undefined, onClick: () => { setActive(key); setMenuOpen(false); } });
   useScrollFrame(() => setScrolled(scrollY > 10));
 
@@ -47,6 +49,9 @@ export default function Header({ onOpenCart }) {
             </div>
           );
         })}
+        {gallery.length > 0 && (
+          <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>Gallery</a>
+        )}
         <a href="#contact" {...item("contact")}>Contact</a>
       </nav>
       <div className="header-actions">

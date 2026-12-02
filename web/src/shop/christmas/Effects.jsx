@@ -79,14 +79,20 @@ function Flights() {
   useEffect(() => {
     if (flight) return undefined;
     let onScreen = false;
-    const watcher = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }, { threshold: 0.3 });
+    // On a phone a section can be taller than the screen, so count how much of the screen it fills too.
+    const watcher = new IntersectionObserver(([entry]) => {
+      onScreen = entry.isIntersecting && entry.intersectionRect.height >= Math.min(entry.boundingClientRect.height, innerHeight) * 0.3;
+    }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1] });
     watcher.observe(ref.current);
     const timer = setInterval(() => {
       // Fly only while someone can see this section, and no window such as the bag is open.
       if (!onScreen || document.hidden || document.querySelector("dialog[open]") || Date.now() - lastStart < EVERY) return;
       lastStart = Date.now();
       flightCount += 1;
-      setFlight({ number: flightCount, front: flightCount % 2 === 1 });
+      // In a section taller than the screen, fly across the part that can be seen.
+      const box = ref.current.getBoundingClientRect();
+      const top = box.height > innerHeight * 1.1 ? `${Math.round(Math.min(Math.max(-box.top + innerHeight * 0.18, 0), box.height - 120))}px` : null;
+      setFlight({ number: flightCount, front: flightCount % 2 === 1, top });
     }, CHECK_AGAIN);
     return () => { clearInterval(timer); watcher.disconnect(); };
   }, [flight]);
@@ -94,7 +100,7 @@ function Flights() {
   return (
     <div ref={ref} className={flight?.front ? "sleigh-sky front" : "sleigh-sky"} aria-hidden="true">
       {flight && (
-        <div key={flight.number} className="sleigh" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFlight(null); }}>
+        <div key={flight.number} className="sleigh" style={flight.top ? { "--sleigh-top": flight.top } : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFlight(null); }}>
           <div className="sleigh-wave">
             {SPARKLES.map((i) => <i key={i} style={{ "--i": i }} />)}
             <img src="/images/site/santa-sleigh.webp" alt="" width="480" height="216" />

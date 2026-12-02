@@ -68,3 +68,42 @@ export function LinesHeading({ lines, className }) {
 export function Lines({ of }) {
   return of.map((line, i) => <Fragment key={i}>{i > 0 && <br />}{line}</Fragment>);
 }
+
+/**
+ * Sections lower down the page fade and rise in as they are scrolled to.
+ * Sections that are already on screen when the page opens show at once. Visitors who prefer less motion see no effect.
+ */
+export function ScrollReveal() {
+  useEffect(() => {
+    if (prefersReducedMotion() || !("IntersectionObserver" in window)) return undefined;
+    const watcher = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        entry.target.classList.add("seen");
+        watcher.unobserve(entry.target);
+      }
+    }, { rootMargin: "0px 0px -8% 0px", threshold: 0.01 });
+
+    const prepare = (el) => {
+      if (el.dataset.revealReady || !(el instanceof HTMLElement)) return;
+      el.dataset.revealReady = "1";
+      if (el.getBoundingClientRect().top < innerHeight) return; // already in view: no waiting
+      el.classList.add("will-reveal");
+      watcher.observe(el);
+    };
+    const parts = () => document.querySelectorAll("main > *, footer > *");
+    parts().forEach(prepare);
+    // Offers and the gallery arrive a moment after the page opens.
+    const added = new MutationObserver(() => parts().forEach(prepare));
+    const main = document.querySelector("main");
+    if (main) added.observe(main, { childList: true });
+    // At the very bottom, the last parts can't scroll any higher, so show whatever is left.
+    const onScroll = () => {
+      if (scrollY + innerHeight < document.documentElement.scrollHeight - 60) return;
+      document.querySelectorAll(".will-reveal:not(.seen)").forEach((el) => { el.classList.add("seen"); watcher.unobserve(el); });
+    };
+    addEventListener("scroll", onScroll, { passive: true });
+    return () => { watcher.disconnect(); added.disconnect(); removeEventListener("scroll", onScroll); };
+  }, []);
+  return null;
+}

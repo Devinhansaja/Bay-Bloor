@@ -88,8 +88,57 @@ function Photos({ photos, setPhotos, max, uploading, onUpload }) {
   );
 }
 
+/** Adds a main or sub category without leaving the product. The new one is ticked for this product. */
+function NewCategory({ categories, refresh, onAdded }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState("");
+  const [parent, setParent] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  async function add() {
+    if (!name.trim()) { setError("Please enter a category name."); return; }
+    setSaving(true);
+    setError("");
+    try {
+      const { id } = await api("POST", "/categories", { name, parent, photo: "" });
+      await refresh();
+      onAdded(id);
+      toast("Category added");
+      setName("");
+      setOpen(false);
+    } catch (err) { setError(err.message); }
+    setSaving(false);
+  }
+
+  if (!open) return <button type="button" className="btn light new-cat-btn" onClick={() => setOpen(true)}>+ New Category</button>;
+  return (
+    <div className="new-cat">
+      <div className="add-row">
+        <input autoFocus maxLength="40" placeholder="Category name, such as Scarves" aria-label="New category name" value={name}
+          onChange={(e) => setName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault(); // add the category instead of saving the product
+            add();
+          }} />
+        <select aria-label="Where the new category goes" value={parent} onChange={(e) => setParent(e.target.value)}>
+          <option value="">Main category</option>
+          {categories.filter((c) => !c.parent).map((m) => <option key={m.id} value={m.id}>Sub category of {m.name}</option>)}
+        </select>
+      </div>
+      <div className="add-row">
+        <button type="button" className="btn" disabled={saving} onClick={add}>{saving ? "Adding…" : "Add Category"}</button>
+        <button type="button" className="btn light" disabled={saving} onClick={() => { setOpen(false); setError(""); }}>Cancel</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <p className="hint">You can add a photo for it later in the Categories tab.</p>
+    </div>
+  );
+}
+
 /** `product` is null when adding a new one. */
-export default function ProductEditor({ product, categories, maxPhotos, maxPhotoBytes, onClose, onSaved }) {
+export default function ProductEditor({ product, categories, maxPhotos, maxPhotoBytes, onClose, onSaved, refresh }) {
   const [values, setValues] = useState(() => startValues(product));
   const [colours, setColours] = useState(product?.colours || []);
   const [colourText, setColourText] = useState("");
@@ -198,6 +247,8 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
             ))}
           </div>
           <p className="hint">Tick the sub category, such as Women › Business Wear. Tick only the main category if no sub category fits.</p>
+          <NewCategory categories={categories} refresh={refresh}
+            onAdded={(id) => setValues((v) => ({ ...v, tags: v.tags.includes(id) ? v.tags : [...v.tags, id] }))} />
         </fieldset>
         <Photos photos={photos} setPhotos={setPhotos} max={maxPhotos} uploading={uploading} onUpload={onUpload} />
         <div className="two">

@@ -4,6 +4,7 @@ import { ChristmasEffects } from "./christmas/Effects.jsx";
 import { Categories, Circles, Promos, Ticker } from "./sections/Collections.jsx";
 import Details from "./sections/Details.jsx";
 import { Features, Footer, Newsletter } from "./sections/Footer.jsx";
+import { GalleryPage, GallerySlides } from "./sections/Gallery.jsx";
 import Header from "./sections/Header.jsx";
 import Lookbook from "./sections/Lookbook.jsx";
 import ProductRail from "./sections/ProductRail.jsx";
@@ -16,7 +17,7 @@ import CartDrawer from "./windows/CartDrawer.jsx";
 import CheckoutPage from "./windows/CheckoutPage.jsx";
 import QuickView from "./windows/QuickView.jsx";
 import ThanksDialog from "./windows/ThanksDialog.jsx";
-import { Cursor, Intro } from "./PageEffects.jsx";
+import { Cursor, Intro, ScrollReveal } from "./PageEffects.jsx";
 
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
@@ -25,7 +26,7 @@ export default function App() {
 
   // The page is drawn after it opens, so go to a link such as /#contact now.
   useEffect(() => {
-    if (location.hash.length > 1) document.getElementById(location.hash.slice(1))?.scrollIntoView();
+    if (location.hash.length > 1 && location.hash !== "#gallery") document.getElementById(location.hash.slice(1))?.scrollIntoView();
   }, []);
 
   return (
@@ -38,6 +39,7 @@ export default function App() {
         <Ticker />
         <Offers />
         <Showcase />
+        <GallerySlides />
         <Categories />
         <Promos />
         <ProductRail />
@@ -53,10 +55,12 @@ export default function App() {
       <QuickView />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
       <CheckoutPage open={checkoutOpen} onClose={closeCheckout} onBackToBag={() => { setCheckoutOpen(false); setCartOpen(true); }} />
+      <GalleryPage />
       <ThanksDialog />
       <PromoPopup />
       <ToastHost />
       <Intro />
+      <ScrollReveal />
     </>
   );
 }

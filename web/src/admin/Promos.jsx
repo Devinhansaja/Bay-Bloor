@@ -24,7 +24,43 @@ function dates(p) {
   return "No end date";
 }
 
-const blank = { kind: "offer", title: "", details: "", starts: "", ends: "", photo: "", link: "", button: "", visible: true };
+const blank = { kind: "offer", title: "", details: "", starts: "", ends: "", photo: "", link: "", button: "", visible: true, products: [] };
+
+/** Tick the items the offer is for. They show with the offer in the shop. */
+function ItemPicker({ products, chosen, setChosen }) {
+  const [search, setSearch] = useState("");
+  const term = search.trim().toLowerCase();
+  const list = products.filter((p) => !term || p.name.toLowerCase().includes(term) || p.tagNo.toLowerCase().includes(term));
+  const toggle = (id) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  return (
+    <fieldset>
+      <legend>Items in this offer or event: {chosen.length}</legend>
+      {chosen.length > 0 && (
+        <div className="chips">
+          {chosen.map((id) => {
+            const p = products.find((x) => x.id === id);
+            return p && (
+              <span key={id} className="chip">{p.name}<button type="button" aria-label={`Remove ${p.name}`} onClick={() => toggle(id)}>✕</button></span>
+            );
+          })}
+        </div>
+      )}
+      <input type="search" placeholder="Search items by name or tag number" aria-label="Search items" value={search}
+        onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+      <div className="item-picks">
+        {list.map((p) => (
+          <label key={p.id} className={cx("item-pick", chosen.includes(p.id) && "on")}>
+            <input type="checkbox" checked={chosen.includes(p.id)} onChange={() => toggle(p.id)} />
+            <img src={photoUrl(p.photos[0] || "images/logo.png")} alt="" loading="lazy" />
+            <span>{p.name}<small>{p.tagNo ? `#${p.tagNo} · ` : ""}{p.price ? `CAD ${p.price.toFixed(2)}` : "No price"}</small></span>
+          </label>
+        ))}
+        {list.length === 0 && <p className="hint">No items found.</p>}
+      </div>
+      <p className="hint">Optional. The shop shows these items with it, and marks them with a tag. Remember to change their prices too if the offer lowers them.</p>
+    </fieldset>
+  );
+}
 
 function PromoEditor({ promo, data, onClose, onSaved }) {
   const [values, setValues] = useState(() => ({ ...blank, ...promo }));
@@ -100,6 +136,8 @@ function PromoEditor({ promo, data, onClose, onSaved }) {
           <label>Show until <input type="date" value={values.ends} min={values.starts || undefined} onChange={set("ends")} /></label>
         </div>
         <p className="hint">The shop shows it from the first day to the end of the last day, Toronto time. Leave a date empty for no limit.</p>
+
+        <ItemPicker products={data.products} chosen={values.products} setChosen={(products) => setValues((v) => ({ ...v, products }))} />
 
         <fieldset>
           <legend>Button</legend>

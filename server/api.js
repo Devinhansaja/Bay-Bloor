@@ -11,6 +11,9 @@ const {
 } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
 const { addCategory, allCategories, cleanCategory, deleteCategory, moveCategory, updateCategory } = require("./categories.js");
+const {
+  addGalleryPhoto, allGallery, cleanGalleryPhoto, deleteGalleryPhoto, liveGallery, moveGalleryPhoto, updateGalleryPhoto,
+} = require("./gallery.js");
 const { addPromo, allPromos, cleanPromo, deletePromo, livePromos, today, updatePromo } = require("./promos.js");
 const { MAX_PHOTOS, addProduct, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
 
@@ -85,7 +88,7 @@ async function adminData(req) {
     stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: await allCategories(), statuses: STATUSES,
     orders: orders.map((o) => ({ ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : {} })),
     products: products.map(toProduct),
-    promos, today: today(),
+    promos, today: today(), gallery: await allGallery(),
     settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
     methods: {
       etransfer: methodSwitches(settings).etransfer === true, paypal: methodSwitches(settings).paypal === true, later: methodSwitches(settings).later === true,
@@ -183,6 +186,20 @@ async function admin(req, route) {
     need(await deletePromo(promo), "Offer or event not found.", 404);
     return reply({ ok: true });
   }
+  if (route === "/gallery" && method === "POST") return reply({ id: await addGalleryPhoto(cleanGalleryPhoto(await readJson(req))) });
+  const photo = route.match(/^\/gallery\/(g[0-9a-f]{8})(\/move)?$/);
+  if (photo && method === "PUT" && photo[2]) {
+    await moveGalleryPhoto(photo[1], (await readJson(req)).step);
+    return reply({ ok: true });
+  }
+  if (photo && method === "PUT") {
+    need(await updateGalleryPhoto(photo[1], cleanGalleryPhoto(await readJson(req))), "Photo not found.", 404);
+    return reply({ ok: true });
+  }
+  if (photo && method === "DELETE" && !photo[2]) {
+    need(await deleteGalleryPhoto(photo[1]), "Photo not found.", 404);
+    return reply({ ok: true });
+  }
   if (product && method === "DELETE") {
     need(await db.run("DELETE FROM products WHERE id = ?", product), "Product not found.", 404);
     return reply({ ok: true });
@@ -225,6 +242,7 @@ async function route(req) {
     if (path === "/api/products" && get) return reply(await shopProducts());
     if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
     if (path === "/api/promos" && get) return reply([]);
+    if (path === "/api/gallery" && get) return reply([]);
     if (path === "/api/categories" && get) return reply(await allCategories(null));
     throw new HttpError(503, "This isn't ready yet. Connect a database in Vercel, then redeploy.");
   }
@@ -240,6 +258,7 @@ async function route(req) {
   if (path === "/api/order" && method === "GET") return orderState(req);
   if (path === "/api/products" && get) return reply(await shopProducts());
   if (path === "/api/promos" && get) return reply(await livePromos());
+  if (path === "/api/gallery" && get) return reply(await liveGallery());
   if (path === "/api/categories" && get) return reply(await allCategories());
   if (path === "/api/config" && get) {
     const settings = await getSettings();

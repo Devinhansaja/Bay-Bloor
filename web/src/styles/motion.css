@@ -139,3 +139,8 @@
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; }
 }
+
+/* Sections lower down fade and rise in as they are scrolled to */
+.will-reveal { opacity: 0; translate: 0 48px; transition: opacity .8s ease, translate .9s cubic-bezier(.2, .7, .2, 1); }
+.will-reveal.seen { opacity: 1; translate: none; }
+@media (prefers-reduced-motion: reduce) { .will-reveal { opacity: 1; translate: none; transition: none; } }

@@ -16,3 +16,11 @@ export function usePromos() {
   }, []);
   return promos;
 }
+
+/** Which offer or event each product is in: product id → the newest offer that lists it. */
+export function useOfferFor() {
+  const promos = usePromos();
+  const map = new Map();
+  for (const p of promos) for (const id of p.products || []) if (!map.has(id)) map.set(id, p);
+  return map;
+}
