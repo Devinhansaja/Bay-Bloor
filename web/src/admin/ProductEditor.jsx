@@ -63,15 +63,18 @@ function Photos({ photos, setPhotos, max, uploading, onUpload }) {
   return (
     <fieldset>
       <legend>Photos: {photos.length} of {max}</legend>
-      <p className="hint">Up to {max} photos. The first one is the main photo.</p>
+      <p className="hint">Up to {max} photos. Click ★ on a photo to make it the main photo. The main photo shows first in the shop.</p>
       <div className="photos">
         {photos.map((photo, i) => (
-          <div key={photo} className="photo">
-            <img src={photoUrl(photo)} alt={`Photo ${i + 1}`} />
+          <div key={photo} className={cx("photo", i === 0 && "main")}>
+            <button type="button" className="photo-pick" aria-pressed={i === 0} aria-label={i === 0 ? `Photo ${i + 1} is the main photo` : `Make photo ${i + 1} the main photo`}
+              title={i === 0 ? "Main photo" : "Make this the main photo"} onClick={() => setPhotos([photo, ...without(photos, i)])}>
+              <img src={photoUrl(photo)} alt="" />
+              <span className="photo-star" aria-hidden="true">{i === 0 ? "★" : "☆"}</span>
+              {i === 0 && <span className="photo-badge">Main photo</span>}
+            </button>
             <div>
-              {i === 0
-                ? <span>Main</span>
-                : <button type="button" onClick={() => setPhotos([photo, ...without(photos, i)])}>Make main</button>}
+              <span>{i === 0 ? "" : "Set as main"}</span>
               <button type="button" aria-label={`Remove photo ${i + 1}`} disabled={uploading} onClick={() => setPhotos(without(photos, i))}>✕</button>
             </div>
           </div>
@@ -175,14 +178,26 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
         <label>Description <textarea {...field("desc")} rows="3" maxLength="1000" /></label>
         <Colours colours={colours} setColours={setColours} text={colourText} setText={setColourText} />
         <fieldset>
-          <legend>Show in</legend>
-          <div className="tags">
-            {categories.map((tag) => (
-              <label key={tag} className="check">
-                <input type="checkbox" checked={values.tags.includes(tag)} onChange={() => toggleTag(tag)} />{tag}
-              </label>
+          <legend>Categories</legend>
+          <label className="check featured-check">
+            <input type="checkbox" checked={values.tags.includes("featured")} onChange={() => toggleTag("featured")} />
+            Featured (shown first in the shop)
+          </label>
+          <div className="cat-picks">
+            {categories.filter((c) => !c.parent).map((main) => (
+              <div key={main.id} className="cat-pick">
+                <label className="check main-check">
+                  <input type="checkbox" checked={values.tags.includes(main.id)} onChange={() => toggleTag(main.id)} />{main.name}
+                </label>
+                {categories.filter((c) => c.parent === main.id).map((sub) => (
+                  <label key={sub.id} className="check">
+                    <input type="checkbox" checked={values.tags.includes(sub.id)} onChange={() => toggleTag(sub.id)} />{sub.name}
+                  </label>
+                ))}
+              </div>
             ))}
           </div>
+          <p className="hint">Tick the sub category, such as Women › Business Wear. Tick only the main category if no sub category fits.</p>
         </fieldset>
         <Photos photos={photos} setPhotos={setPhotos} max={maxPhotos} uploading={uploading} onUpload={onUpload} />
         <div className="two">

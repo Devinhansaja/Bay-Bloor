@@ -3,10 +3,9 @@ const crypto = require("node:crypto");
 const { db } = require("./db.js");
 const { need } = require("./http.js");
 const { isPhoto } = require("./photos.js");
-const { CATEGORIES } = require("./products.js");
+const { validTags } = require("./categories.js");
 
 const KINDS = ["offer", "event"];
-const COLLECTIONS = ["all", ...CATEGORIES];
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Today in Toronto, as 2026-12-01. Dates in this form sort in time order. */
@@ -52,7 +51,7 @@ async function cleanPromo(b) {
   // The button opens a collection ("collection:women") or a product ("product:442"), or there's no button.
   const link = text(b.link, 40);
   const [type, target] = link.split(":");
-  if (type === "collection") need(COLLECTIONS.includes(target), "Choose a collection for the button.");
+  if (type === "collection") need(target === "all" || (await validTags()).has(target), "Choose a collection for the button.");
   else if (type === "product") need(/^\w{1,20}$/.test(target) && await db.one("SELECT id FROM products WHERE id = ?", target), "Choose a product for the button.");
   else need(link === "", "Choose where the button goes.");
 
@@ -75,4 +74,4 @@ const updatePromo = (id, v) => db.run(`UPDATE promos SET kind = ?, title = ?, de
 
 const deletePromo = (id) => db.run("DELETE FROM promos WHERE id = ?", id);
 
-module.exports = { COLLECTIONS, today, livePromos, allPromos, cleanPromo, addPromo, updatePromo, deletePromo };
+module.exports = { today, livePromos, allPromos, cleanPromo, addPromo, updatePromo, deletePromo };

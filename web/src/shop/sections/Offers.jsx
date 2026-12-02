@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { photoUrl } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
-import { TITLES } from "../catalogue.js";
+import { isList } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
 
 const shortDate = (text) => new Date(`${text}T12:00:00`).toLocaleDateString("en-CA", { month: "long", day: "numeric" });
@@ -14,12 +14,12 @@ function dates(p) {
 }
 
 function PromoButton({ promo }) {
-  const { byId, openProduct, setFilter } = useShop();
+  const { byId, cats, openProduct, setFilter } = useShop();
   const [type, target] = promo.link.split(":");
   if (type === "product" && byId.has(target)) {
     return <button className="btn" onClick={() => openProduct(target)}>{promo.button || "View Item"} <Icon name="arrow" /></button>;
   }
-  if (type === "collection" && TITLES[target]) {
+  if (type === "collection" && isList(target, cats)) {
     return <a href="#bestsellers" className="btn" onClick={() => setFilter(target)}>{promo.button || "Shop Now"} <Icon name="arrow" /></a>;
   }
   return null;

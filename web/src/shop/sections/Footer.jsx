@@ -3,7 +3,7 @@ import { toast } from "../../shared/toast.jsx";
 import { ChristmasCredit } from "../christmas/Credit.jsx";
 import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
 import { Lines, Reveal } from "../PageEffects.jsx";
-import { FilterLink } from "../ShopContext.jsx";
+import { FilterLink, useShop } from "../ShopContext.jsx";
 import { Logo } from "./Header.jsx";
 
 const Info = ({ icon, title, text }) => <><Icon name={icon} /><div><strong>{title}</strong><small>{text}</small></div></>;
@@ -51,11 +51,9 @@ export function Newsletter() {
   );
 }
 
-const SHOP_LINKS = [["all", "All Products"], ["women", "Women"], ["men", "Men"]];
-const COLLECTION_LINKS = [["business", "Business Wear"], ["casual", "Casual Wear"], ["batik", "Batik Wear"], ["yoga", "Yoga Wear"], ["ballroom", "Ballroom Costumes"]];
-const FilterLinks = ({ links }) => links.map(([filter, label]) => <FilterLink key={filter} filter={filter}>{label}</FilterLink>);
 
 export function Footer() {
+  const { cats } = useShop();
   return (
     <footer className="footer">
       <div className="wrap footer-grid">
@@ -63,8 +61,17 @@ export function Footer() {
           <Logo />
           <p><Lines of={["Your destination for", "trend-forward fashion", "made simple."]} /></p>
         </div>
-        <nav aria-label="Shop"><h4>Shop</h4><FilterLinks links={SHOP_LINKS} /></nav>
-        <nav aria-label="Collections"><h4>Collections</h4><FilterLinks links={COLLECTION_LINKS} /></nav>
+        <nav aria-label="Shop">
+          <h4>Shop</h4>
+          <FilterLink filter="all">All Products</FilterLink>
+          {cats.mains.map((m) => <FilterLink key={m.id} filter={m.id}>{m.name}</FilterLink>)}
+        </nav>
+        <nav aria-label="Collections">
+          <h4>Collections</h4>
+          {cats.categories.filter((c) => c.parent).map((c) => (
+            <FilterLink key={c.id} filter={c.id}>{c.name} <small>· {cats.catById.get(c.parent)?.name}</small></FilterLink>
+          ))}
+        </nav>
         <div>
           <h4>Address</h4>
           <p><Lines of={["First Canadian Place", "5700-100 King Street", "Toronto, ON, Canada", "M5X 1C7"]} /></p>

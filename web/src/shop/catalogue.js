@@ -17,21 +17,49 @@ export const maxOf = (p) => p.max ?? MAX_PER_PRODUCT; // the most one customer c
 export const itemNumber = (p) => p.tagNo || p.id;
 export const inBag = (cart, id) => cart.reduce((n, line) => n + (line.id === id ? line.qty : 0), 0);
 
-export const TITLES = {
-  featured: ["Featured", "Featured Pieces"], all: ["Shop", "All Products"], women: ["Collection", "Women"],
-  men: ["Collection", "Men"], yoga: ["Collection", "Fitness & Yoga Wear"], batik: ["Collection", "Batik Wear"],
-  business: ["Collection", "Professional & Business Wear"], casual: ["Collection", "Casual Wear"],
-  ballroom: ["Collection", "Ballroom Dancing Costumes"], wishlist: ["Saved", "Your Wishlist"],
+// Titles for the lists that aren't categories
+const LIST_TITLES = {
+  featured: ["Featured", "Featured Pieces"], all: ["Shop", "All Products"], wishlist: ["Saved", "Your Wishlist"],
 };
 
-export function findProducts(products, { filter, query, wishlist }) {
+/** Quick lookups for the categories from the admin panel. */
+export function categoryTools(categories) {
+  const catById = new Map(categories.map((c) => [c.id, c]));
+  const mains = categories.filter((c) => !c.parent);
+  const subsOf = (id) => categories.filter((c) => c.parent === id);
+  /** A main category also holds everything in its sub categories. */
+  const idsIn = (id) => [id, ...subsOf(id).map((c) => c.id)];
+  return { categories, catById, mains, subsOf, idsIn };
+}
+
+export const isList = (filter, cats) => Boolean(LIST_TITLES[filter] || cats.catById.has(filter));
+
+/** The small and large title over the product list. */
+export function titleFor(filter, cats) {
+  if (LIST_TITLES[filter]) return LIST_TITLES[filter];
+  const c = cats.catById.get(filter);
+  if (!c) return LIST_TITLES.all;
+  return [c.parent ? cats.catById.get(c.parent)?.name || "Collection" : "Collection", c.name];
+}
+
+export function findProducts(products, { filter, query, wishlist }, cats) {
   const q = query.trim().toLowerCase();
+  const names = (p) => p.tags.map((t) => cats.catById.get(t)?.name || "").join(" ");
   return products.filter((p) => {
-    if (q) return `${p.name} #${p.tagNo || ""} ${coloursOf(p).join(" ")} ${p.desc} ${p.tags.join(" ")}`.toLowerCase().includes(q);
-    if (filter === "all") return true;
+    if (q) return `${p.name} #${p.tagNo || ""} ${coloursOf(p).join(" ")} ${p.desc} ${names(p)}`.toLowerCase().includes(q);
     if (filter === "wishlist") return wishlist.includes(p.id);
-    return p.tags.includes(filter);
+    if (filter === "featured") return p.tags.includes("featured");
+    if (!cats.catById.has(filter)) return true; // All Products, or a category that was deleted
+    const ids = cats.idsIn(filter);
+    return p.tags.some((t) => ids.includes(t));
   });
+}
+
+/** The picture for a category: its own photo, or the first photo of a product in it. */
+export function categoryPhoto(c, products, cats) {
+  if (c.photo) return c.photo;
+  const ids = cats.idsIn(c.id);
+  return products.find((p) => p.tags.some((t) => ids.includes(t)))?.photos[0] || "images/logo.png";
 }
 
 /** Keeps only saved lines that can still be ordered, and lowers quantities if stock has gone down. */

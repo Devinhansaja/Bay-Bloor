@@ -6,14 +6,6 @@ import ThemePicker from "../../shared/theme.jsx";
 import { PHONE_LINK } from "../catalogue.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
-const NAV = [
-  { label: "Home", href: "#home" },
-  { label: "Women", filter: "women" },
-  { label: "Men", filter: "men" },
-  { label: "Yoga Wear", filter: "yoga" },
-  { label: "Batik", filter: "batik" },
-  { label: "Contact", href: "#contact" },
-];
 
 export function Logo() {
   return (
@@ -26,10 +18,11 @@ export function Logo() {
 const Badge = ({ id, count }) => <b className="badge" id={id} hidden={!count}>{count}</b>;
 
 export default function Header({ onOpenCart }) {
-  const { query, setQuery, setFilter, wishlist, cartCount } = useShop();
+  const { query, setQuery, setFilter, wishlist, cartCount, cats } = useShop();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [active, setActive] = useState("Home");
+  const [active, setActive] = useState("home");
+  const item = (key) => ({ className: active === key ? "active" : undefined, onClick: () => { setActive(key); setMenuOpen(false); } });
   useScrollFrame(() => setScrolled(scrollY > 10));
 
   const goToProducts = () => document.querySelector("#bestsellers").scrollIntoView();
@@ -40,12 +33,21 @@ export default function Header({ onOpenCart }) {
         onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" /></button>
       <Logo />
       <nav className="nav" id="nav" aria-label="Main">
-        {NAV.map(({ label, href, filter }) => {
-          const props = { className: active === label ? "active" : undefined, onClick: () => { setActive(label); setMenuOpen(false); } };
-          return filter
-            ? <FilterLink key={label} filter={filter} {...props}>{label}</FilterLink>
-            : <a key={label} href={href} {...props}>{label}</a>;
+        <a href="#home" {...item("home")}>Home</a>
+        {cats.mains.map((main) => {
+          const subs = cats.subsOf(main.id);
+          return (
+            <div key={main.id} className={cx("nav-group", subs.length && "has-subs")}>
+              <FilterLink filter={main.id} {...item(main.id)}>{main.name}</FilterLink>
+              {subs.length > 0 && (
+                <div className="nav-sub">
+                  {subs.map((sub) => <FilterLink key={sub.id} filter={sub.id} {...item(sub.id)}>{sub.name}</FilterLink>)}
+                </div>
+              )}
+            </div>
+          );
         })}
+        <a href="#contact" {...item("contact")}>Contact</a>
       </nav>
       <div className="header-actions">
         <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); setMenuOpen(false); goToProducts(); }}>

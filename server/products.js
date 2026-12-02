@@ -2,8 +2,8 @@
 const { db, starterProducts } = require("./db.js");
 const { need } = require("./http.js");
 const { isPhoto } = require("./photos.js");
+const { validTags } = require("./categories.js");
 
-const CATEGORIES = ["featured", "women", "men", "yoga", "batik", "business", "casual", "ballroom"];
 const MAX_PHOTOS = 5;
 const MAX_PER_ORDER = 20;
 
@@ -39,6 +39,7 @@ async function cleanProduct(b, old = null) {
   const cents = b.price === "" || b.price === null ? 0 : Math.round(Number(b.price) * 100);
   need(Number.isSafeInteger(cents) && (cents === 0 || cents >= 50) && cents <= 10_000_000, "Enter a price from CAD 0.50 to CAD 100,000, or leave it empty.");
 
+  const tags = await validTags();
   const photos = list(b.photos).filter(isPhoto);
   need(photos.length, "Please add at least one photo.");
   // Older products may have more than 5 photos. They can keep those, but not add others.
@@ -56,7 +57,7 @@ async function cleanProduct(b, old = null) {
 
   return {
     name, description: text(b.desc, 1000), price_cents: cents, photos: JSON.stringify(photos),
-    sizes: options(b.sizes), tags: JSON.stringify(CATEGORIES.filter((c) => list(b.tags).includes(c))),
+    sizes: options(b.sizes), tags: JSON.stringify([...new Set(list(b.tags))].filter((t) => tags.has(t))),
     in_stock: b.inStock === false ? 0 : 1, visible: b.visible === false ? 0 : 1,
     tag_no: tagNo, colours: options(b.colours), shipping_cents: shipping,
     // Left out when it wasn't edited, so saving a product can't undo a sale made meanwhile.
@@ -75,4 +76,4 @@ async function updateProduct(id, values) {
   return db.run(`UPDATE products SET ${columns.map((c) => `${c} = ?`).join(", ")} WHERE id = ?`, ...Object.values(values), id);
 }
 
-module.exports = { CATEGORIES, MAX_PHOTOS, MAX_PER_ORDER, toProduct, shopProducts, cleanProduct, addProduct, updateProduct };
+module.exports = { MAX_PHOTOS, MAX_PER_ORDER, toProduct, shopProducts, cleanProduct, addProduct, updateProduct };

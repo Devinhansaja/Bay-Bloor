@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "../shared/toast.jsx";
-import { NO_SIZE, cleanCart, coloursOf, emailPriceQuestion, hasPrice, inBag, maxOf, photoOf, photoUrl } from "./catalogue.js";
+import { NO_SIZE, cleanCart, coloursOf, emailPriceQuestion, hasPrice, inBag, maxOf, photoOf, photoUrl, categoryTools } from "./catalogue.js";
 import { bagLanded, flyToBag } from "./effects.js";
 
 const CART_KEY = "bayandbloor-cart";
@@ -20,10 +20,11 @@ const ShopContext = createContext(null);
 export const useShop = () => useContext(ShopContext);
 
 /** `products` is null if the list couldn't be loaded. Saved bags and wishlists are then left alone. */
-export function ShopProvider({ products: loaded, children }) {
+export function ShopProvider({ products: loaded, categories, children }) {
   const loadFailed = loaded === null;
   const products = useMemo(() => loaded || [], [loaded]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
+  const cats = useMemo(() => categoryTools(categories), [categories]);
 
   const [cart, setCartState] = useState(() => cleanCart(load(CART_KEY), byId));
   const [wishlist, setWishlist] = useState(() => load(WISHLIST_KEY).filter((id) => byId.has(id)));
@@ -96,7 +97,7 @@ export function ShopProvider({ products: loaded, children }) {
   }
 
   const shop = {
-    products, byId, loadFailed, config,
+    products, byId, loadFailed, config, cats,
     cart, changeQty, addToCart, askPrice,
     removeLine: (index) => setCart(latestCart.current.filter((_, i) => i !== index)),
     clearCart: () => setCart([]),

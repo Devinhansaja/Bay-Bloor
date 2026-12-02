@@ -7,8 +7,9 @@ const { db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToke
 const { HttpError, need } = require("./http.js");
 const { createCheckout, handleWebhook, paymentChecklist, paymentsReady, syncSession } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
-const { COLLECTIONS, addPromo, allPromos, cleanPromo, deletePromo, livePromos, today, updatePromo } = require("./promos.js");
-const { CATEGORIES, MAX_PHOTOS, addProduct, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
+const { addCategory, allCategories, cleanCategory, deleteCategory, moveCategory, updateCategory } = require("./categories.js");
+const { addPromo, allPromos, cleanPromo, deletePromo, livePromos, today, updatePromo } = require("./promos.js");
+const { MAX_PHOTOS, addProduct, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
 
 const STATUSES = ["new", "processing", "shipped", "completed", "cancelled"];
 const COOKIE = "bb_admin";
@@ -77,10 +78,10 @@ async function adminData(req) {
   const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(total), 0) AS revenue,
     COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders WHERE payment = 'paid' AND live = ?`, LIVE ? 1 : 0);
   return {
-    stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: CATEGORIES, statuses: STATUSES,
+    stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: await allCategories(), statuses: STATUSES,
     orders: orders.map((o) => ({ ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : {} })),
     products: products.map(toProduct),
-    promos, collections: COLLECTIONS, today: today(),
+    promos, today: today(),
     settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
     payments: {
       checklist: paymentChecklist(settings, req.https), ready: paymentsReady(settings, req.https),
@@ -138,6 +139,22 @@ async function admin(req, route) {
     need(await updateProduct(product, await cleanProduct(body, old)), "Product not found.", 404);
     return reply({ ok: true });
   }
+  if (route === "/categories" && method === "POST") return reply({ id: await addCategory(await cleanCategory(await readJson(req))) });
+  const category = route.match(/^\/categories\/([a-z0-9-]{1,80})(\/move)?$/);
+  if (category && method === "PUT" && category[2]) {
+    await moveCategory(category[1], (await readJson(req)).step);
+    return reply({ ok: true });
+  }
+  if (category && method === "PUT") {
+    const old = await db.one("SELECT * FROM categories WHERE id = ?", category[1]);
+    need(old, "Category not found.", 404);
+    await updateCategory(old.id, await cleanCategory(await readJson(req), old));
+    return reply({ ok: true });
+  }
+  if (category && method === "DELETE" && !category[2]) {
+    await deleteCategory(category[1]);
+    return reply({ ok: true });
+  }
   if (route === "/promos" && method === "POST") return reply({ id: await addPromo(await cleanPromo(await readJson(req))) });
   const promo = route.match(/^\/promos\/(p[0-9a-f]{8})$/)?.[1];
   if (promo && method === "PUT") {
@@ -183,6 +200,7 @@ async function route(req) {
     if (path === "/api/products" && get) return reply(await shopProducts());
     if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
     if (path === "/api/promos" && get) return reply([]);
+    if (path === "/api/categories" && get) return reply(await allCategories(null));
     throw new HttpError(503, "This isn't ready yet. Connect a database in Vercel, then redeploy.");
   }
   await ready();
@@ -196,6 +214,7 @@ async function route(req) {
   if (path === "/api/order" && method === "GET") return orderState(req);
   if (path === "/api/products" && get) return reply(await shopProducts());
   if (path === "/api/promos" && get) return reply(await livePromos());
+  if (path === "/api/categories" && get) return reply(await allCategories());
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     return reply({ payments: paymentsReady(settings, req.https), shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe" });

@@ -7,10 +7,6 @@ import { order as inOrder } from "./helpers.jsx";
 import { shrinkPhoto } from "./shrinkPhoto.js";
 
 const KINDS = [["offer", "Offer"], ["event", "Event"]];
-const COLLECTION_NAMES = {
-  all: "All products", featured: "Featured", women: "Women", men: "Men", yoga: "Yoga wear", batik: "Batik",
-  business: "Business wear", casual: "Casual wear", ballroom: "Ballroom costumes",
-};
 const shortDate = (text) => new Date(`${text}T12:00:00`).toLocaleDateString("en-CA", { month: "short", day: "numeric", year: "numeric" });
 
 /** When it shows in the shop, worked out the same way as the server. */
@@ -118,7 +114,11 @@ function PromoEditor({ promo, data, onClose, onSaved }) {
             {linkType === "collection" && (
               <label>Collection
                 <select value={linkTarget} onChange={(e) => setLink("collection", e.target.value)}>
-                  {data.collections.map((c) => <option key={c} value={c}>{COLLECTION_NAMES[c] || c}</option>)}
+                  <option value="all">All products</option>
+                  <option value="featured">Featured</option>
+                  {data.categories.map((c) => (
+                    <option key={c.id} value={c.id}>{c.parent ? `${data.categories.find((m) => m.id === c.parent)?.name} › ${c.name}` : c.name}</option>
+                  ))}
                 </select>
               </label>
             )}

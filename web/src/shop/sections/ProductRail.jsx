@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react";
 import { cx } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
-import { EMAIL, TITLES, coloursOf, findProducts, hasPrice, photoOf, photoUrl, priceText } from "../catalogue.js";
+import { EMAIL, coloursOf, findProducts, titleFor, hasPrice, photoOf, photoUrl, priceText } from "../catalogue.js";
 import { tilt } from "../effects.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
@@ -42,28 +42,26 @@ function ProductCard({ product: p, index }) {
 }
 
 function EmptyMessage() {
-  const { loadFailed, filter, query } = useShop();
+  const { loadFailed, filter, query, cats } = useShop();
   if (loadFailed) return "The products couldn't be loaded. Please refresh the page, or contact us.";
   if (query.trim()) return "No products found. Try another search.";
   if (filter === "wishlist") return "Your wishlist is empty. Tap a heart to save a piece.";
-  if (filter !== "ballroom") return "There are no products here yet.";
+  const category = cats.catById.get(filter);
+  if (!category) return "There are no products here yet.";
   return (
-    <>
-      <img src="/images/site/cat-47.jpg" alt="Blush ballroom dress" />
-      <span>
-        There are no ballroom costumes to order online yet.<br />
-        <a className="btn" href={`mailto:${EMAIL}?subject=Ballroom%20costume%20enquiry`}>Ask About Costumes</a>
-      </span>
-    </>
+    <span>
+      There are no {category.name} pieces to order online yet.<br />
+      <a className="btn" href={`mailto:${EMAIL}?subject=${encodeURIComponent(`${category.name} enquiry`)}`}>Ask Us About {category.name}</a>
+    </span>
   );
 }
 
 /** The product list for the chosen collection or search. */
 export default function ProductRail() {
-  const { products, filter, query, wishlist } = useShop();
-  const list = useMemo(() => findProducts(products, { filter, query, wishlist }), [products, filter, query, wishlist]);
+  const { products, filter, query, wishlist, cats } = useShop();
+  const list = useMemo(() => findProducts(products, { filter, query, wishlist }, cats), [products, filter, query, wishlist, cats]);
   const term = query.trim();
-  const [eyebrow, title] = term ? ["Search", `Results for “${term}”`] : TITLES[filter];
+  const [eyebrow, title] = term ? ["Search", `Results for “${term}”`] : titleFor(filter, cats);
 
   return (
     <section className="rail section" id="bestsellers">

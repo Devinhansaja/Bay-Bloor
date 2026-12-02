@@ -1,13 +1,14 @@
 // Tables, settings and admin passwords. The SQL here works in both SQLite (this computer) and Postgres (online).
 const crypto = require("node:crypto");
 const { ADMIN_PASSWORD, CLOUD, DATA, DATABASE_READY, DATABASE_URL } = require("./config.js");
+const { OLD_COLLECTIONS, STARTER_CATEGORIES, convertTags } = require("./category-seed.js");
 const starterProducts = require("./starter-products.json");
 
 let db = null; // stays empty online until a database is connected
 if (DATABASE_READY) db = CLOUD ? require("./database/postgres.js").open(DATABASE_URL) : require("./database/sqlite.js").open(DATA);
 
 // Raise this when the tables change, so the online database is updated too.
-const VERSION = 2;
+const VERSION = 3;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
@@ -28,6 +29,10 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires BIGINT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, used INTEGER NOT NULL, resets_at BIGINT NOT NULL)",
+  // Main categories have parent ''. Sub categories name their main category.
+  `CREATE TABLE IF NOT EXISTS categories (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, parent TEXT NOT NULL DEFAULT '', photo TEXT NOT NULL DEFAULT '', sort INTEGER NOT NULL DEFAULT 0
+  )`,
   // Offers and events. Dates are text such as 2026-12-24; empty means no limit.
   `CREATE TABLE IF NOT EXISTS promos (
     id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
@@ -62,6 +67,20 @@ async function addStarterProducts(t) {
   }
 }
 
+/** Adds the first main and sub categories, and moves products and offer buttons onto them. Runs once. */
+async function addStarterCategories(t) {
+  for (const [i, c] of STARTER_CATEGORIES.entries()) {
+    await t.run("INSERT INTO categories (id, name, parent, photo, sort) VALUES (?, ?, ?, ?, ?) ON CONFLICT (id) DO NOTHING", c.id, c.name, c.parent, c.photo, i);
+  }
+  for (const p of await t.all("SELECT id, tags FROM products")) {
+    await t.run("UPDATE products SET tags = ? WHERE id = ?", JSON.stringify(convertTags(JSON.parse(p.tags))), p.id);
+  }
+  for (const [old, now] of Object.entries(OLD_COLLECTIONS)) {
+    await t.run("UPDATE promos SET link = ? WHERE link = ?", `collection:${now}`, `collection:${old}`);
+  }
+  await setSetting("categories_seeded", true, t);
+}
+
 async function prepare() {
   if (CLOUD) {
     const { found } = await db.one("SELECT to_regclass('settings')::text AS found");
@@ -82,6 +101,7 @@ async function prepare() {
       await addStarterProducts(t);
       await setSetting("seeded", true, t);
     }
+    if (!(await getSettings(t)).categories_seeded) await addStarterCategories(t);
     if (version !== VERSION) await setSetting("version", VERSION, t);
   });
 }
@@ -126,4 +146,7 @@ async function checkPassword(password) {
 // Only this hash of a sign-in is saved. Online, it includes the password, so changing the password signs everyone out.
 const hashToken = (token) => crypto.createHmac("sha256", `bay-and-bloor:${ADMIN_PASSWORD}`).update(token).digest("hex");
 
-module.exports = { db, ready, starterProducts, getSettings, setSetting, setPassword, hasPassword, checkPassword, hashToken, MIN_PASSWORD };
+/** The starter products with the new categories, for the online shop before a database is connected. */
+const starterShopProducts = starterProducts.map((p) => ({ ...p, tags: convertTags(p.tags) }));
+
+module.exports = { db, ready, starterProducts: starterShopProducts, getSettings, setSetting, setPassword, hasPassword, checkPassword, hashToken, MIN_PASSWORD };
