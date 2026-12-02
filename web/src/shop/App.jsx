@@ -7,21 +7,19 @@ import Contact from "./sections/Contact.jsx";
 import Details from "./sections/Details.jsx";
 import { Features, Footer, Newsletter } from "./sections/Footer.jsx";
 import Header from "./sections/Header.jsx";
-import Hero from "./sections/Hero.jsx";
 import Lookbook from "./sections/Lookbook.jsx";
 import ProductRail from "./sections/ProductRail.jsx";
 import Offers from "./sections/Offers.jsx";
 import Showcase from "./sections/Showcase.jsx";
+import TopBanner from "./sections/TopBanner.jsx";
 import Zoom from "./sections/Zoom.jsx";
 import CartDrawer from "./windows/CartDrawer.jsx";
-import LookbookDialog from "./windows/LookbookDialog.jsx";
 import QuickView from "./windows/QuickView.jsx";
 import ThanksDialog from "./windows/ThanksDialog.jsx";
 import { Cursor, Intro } from "./PageEffects.jsx";
 
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
-  const [lookbookOpen, setLookbookOpen] = useState(false);
 
   // The page is drawn after it opens, so go to a link such as /#contact now.
   useEffect(() => {
@@ -33,7 +31,7 @@ export default function App() {
       <Cursor />
       <Header onOpenCart={() => setCartOpen(true)} />
       <main>
-        <Hero onOpenLookbook={() => setLookbookOpen(true)} />
+        <TopBanner />
         <Circles />
         <Ticker />
         <ChristmasSection />
@@ -53,7 +51,6 @@ export default function App() {
       <ChristmasEffects />
 
       <QuickView />
-      <LookbookDialog open={lookbookOpen} onClose={() => setLookbookOpen(false)} />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       <ThanksDialog />
       <ToastHost />
