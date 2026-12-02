@@ -171,7 +171,7 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .promo-tag span { color: var(--muted); letter-spacing: .04em; }
 .promo-details { color: var(--muted); font-size: 14px; white-space: pre-line; }
 /* Offers and events as a wide banner, one at a time */
-.offer-banner-wrap { margin-block: clamp(28px, 4vw, 48px); }
+.offer-banner-wrap { margin-block: clamp(28px, 4vw, 48px); scroll-margin-top: 90px; }
 .offer-banner { position: relative; display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); min-height: 340px; overflow: hidden; border-radius: 18px;
   background: linear-gradient(120deg, #2a1d0c, #6b4a17 55%, #b78a3a); color: #fff; animation: rise .5s both; }
 .offer-banner.no-photo { grid-template-columns: minmax(0, 1fr); }
@@ -183,9 +183,16 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .offer-banner .promo-details { color: rgb(255 255 255 / .85); max-width: 52ch; }
 .offer-banner .btn { background: #fff; color: #1a1208; border-color: #fff; }
 .offer-banner-nav { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; }
-.offer-banner-nav > button:not(.dot), .gallery-arrow { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; font-size: 20px; line-height: 1; }
+.offer-banner-nav > button:not(.dot) { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; font-size: 20px; line-height: 1; }
 .dot { width: 9px; height: 9px; padding: 0; border-radius: 9px; background: var(--line); transition: width .3s, background .3s; }
 .dot.on { width: 26px; background: var(--star); }
+/* An offer with a photo: the whole photo, like a poster */
+.offer-poster { overflow: hidden; border: 1px solid var(--line); border-radius: 18px; background: var(--white); animation: rise .5s both; }
+.offer-poster > img { display: block; width: 100%; height: auto; max-height: 640px; object-fit: contain; background: #111; }
+.offer-poster-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 18px; padding: 16px clamp(16px, 2.4vw, 28px); }
+.offer-poster-title { flex: 1; min-width: 180px; font: 500 clamp(20px, 2vw, 26px) / 1.15 var(--serif); }
+.offer-poster .promo-tag { width: 100%; }
+.offer-poster .offer-items { padding: 0 clamp(16px, 2.4vw, 28px) 18px; }
 /* The items in an offer */
 .offer-items { width: 100%; margin-top: 6px; }
 .offer-items-title { margin-bottom: 8px; font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; opacity: .8; }
@@ -203,20 +210,18 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
   .offer-banner-photo { height: 240px; min-height: 0; }
 }
 
-/* Gallery photos: a slideshow on the home page */
-.gallery-stage { position: relative; overflow: hidden; height: clamp(300px, 42vw, 540px); border-radius: 18px; background: var(--line); }
-.gallery-slide { position: absolute; inset: 0; opacity: 0; transition: opacity .9s ease; }
-.gallery-slide.on { opacity: 1; z-index: 1; }
-.gallery-slide img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 20%; scale: 1.06; transition: scale 6s ease-out; }
-.gallery-slide.on img { scale: 1; }
-.gallery-caption { position: absolute; left: 0; right: 0; bottom: 0; z-index: 2; display: grid; gap: 4px; padding: 60px clamp(18px, 3vw, 34px) 22px;
-  background: linear-gradient(transparent, rgb(0 0 0 / .62)); color: #fff; pointer-events: none; animation: rise .6s both; }
-.gallery-caption strong { font: 500 clamp(22px, 2.6vw, 32px) / 1.1 var(--serif); }
-.gallery-caption span { font-size: 14px; opacity: .88; }
-.gallery-arrow { position: absolute; top: 50%; z-index: 3; translate: 0 -50%; border: 0 !important; background: rgb(255 255 255 / .85); color: #1a1208; }
-.gallery-arrow.prev { left: 14px; }
-.gallery-arrow.next { right: 14px; }
-.gallery-dots { display: flex; justify-content: center; gap: 8px; margin-top: 14px; }
+/* Gallery photos on the home page: small cards the size of the products, in a row that moves along */
+.gallery-head-side { display: flex; align-items: center; gap: 8px; }
+.gallery-head-side .link { margin-left: 10px; }
+.gallery-row { --cols: 4; display: grid; grid-auto-flow: column; grid-auto-columns: calc((100% - (var(--cols) - 1) * 20px) / var(--cols)); gap: 20px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-behavior: smooth; scrollbar-width: none; }
+.gallery-row::-webkit-scrollbar { display: none; }
+.gallery-card { display: grid; align-content: start; gap: 12px; text-align: left; scroll-snap-align: start; animation: rise .45s calc(var(--i) * 50ms) both; }
+.gallery-card-photo { display: block; overflow: hidden; border-radius: 10px; aspect-ratio: 118 / 150; background: #f4f1ec; }
+.gallery-card-photo img { width: 100%; height: 100%; object-fit: cover; object-position: 50% 0; transition: scale .5s; }
+.gallery-card:hover img { scale: 1.06; }
+.gallery-card-title { font-size: 13px; font-weight: 500; }
+.gallery-arrow { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; font-size: 20px; line-height: 1; }
+@media (max-width: 700px) { .gallery-head-side .gallery-arrow { display: none; } }
 
 /* The Gallery page */
 .gallery-grid { columns: 3 260px; column-gap: 14px; padding: 24px max(var(--pad), (100% - 1180px) / 2) 60px; }
@@ -230,20 +235,27 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .gallery-big figcaption { display: grid; gap: 4px; text-align: center; }
 .gallery-big strong { font: 500 24px / 1.2 var(--serif); }
 .gallery-big span, .gallery-big small { color: var(--muted); }
-.gallery-big .gallery-arrow { top: calc((100dvh - 190px) / 2 + 20px); }
+.gallery-big .gallery-arrow.prev { left: 14px; }
+.gallery-big .gallery-arrow.next { right: 14px; }
+.gallery-big .gallery-arrow { position: absolute; z-index: 3; translate: 0 -50%; border: 0; background: rgb(255 255 255 / .85); color: #1a1208; top: calc((100dvh - 190px) / 2 + 20px); }
 
 /* The newest offer pops up once */
-.promo-popup { width: min(760px, 94vw); padding: 0; overflow: hidden; }
-.promo-popup[open] { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); }
-.promo-popup.no-photo[open] { grid-template-columns: minmax(0, 1fr); border-top: 5px solid var(--star); }
-.promo-popup > img { width: 100%; height: 100%; min-height: 360px; object-fit: cover; object-position: 50% 12%; }
+.promo-popup { width: min(760px, 94vw); padding: 0; overflow: hidden; border-radius: 22px; }
+.promo-popup.no-photo { border-top: 5px solid var(--star); }
 .promo-popup > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 44px 34px 34px; }
 .promo-popup h2 { font: 500 clamp(28px, 3.2vw, 40px) / 1.1 var(--serif); }
-.promo-popup-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
-@media (max-width: 620px) {
-  .promo-popup[open] { grid-template-columns: minmax(0, 1fr); }
-  .promo-popup > img { height: 220px; min-height: 0; }
+.promo-popup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin-top: 10px; }
+.promo-later { padding: 10px 6px; font-weight: 500; }
+.promo-later:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* An offer photo is shown whole, like a poster, with the buttons under it */
+.promo-popup.poster { width: min(1260px, 94vw); }
+.promo-popup.poster > img { display: block; width: 100%; height: auto; max-height: calc(100dvh - 170px); object-fit: contain; background: #111; }
+.promo-popup.poster .promo-popup-actions { flex-direction: row; align-items: center; justify-content: center; margin: 0; padding: 18px 20px 20px; }
+.promo-popup.poster .close { background: rgb(255 255 255 / .92); color: #111; }
+.promo-popup.poster .btn { padding-inline: 34px; }
+@media (max-width: 720px) {
   .promo-popup > div { padding: 24px; }
+  .promo-popup.poster .promo-popup-actions { gap: 8px 18px; padding: 14px; }
 }
 
 /* A thin bar with the offers that are on now, under the header */

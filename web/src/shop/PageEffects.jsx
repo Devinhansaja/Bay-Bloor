@@ -70,7 +70,31 @@ export function Lines({ of }) {
 }
 
 /**
- * Sections lower down the page fade and rise in as they are scrolled to.
+ * The headings in a section appear letter by letter, as if typed, with a blinking cursor.
+ * Only the heading's style changes, so the words React wrote are left alone.
+ */
+function typeIn(section) {
+  for (const el of section.querySelectorAll("h2:not([data-lines]), .eyebrow")) {
+    const chars = el.textContent.trim().length;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const text = range.getBoundingClientRect();
+    const box = el.getBoundingClientRect();
+    if (!chars || !text.width) continue;
+    el.style.setProperty("--type-start", `${Math.max(0, box.right - text.left)}px`);
+    el.style.setProperty("--type-end", `${Math.max(0, box.right - text.right)}px`);
+    el.style.setProperty("--caret-start", `${text.left - box.left}px`);
+    el.style.setProperty("--caret-end", `${text.right - box.left}px`);
+    el.style.setProperty("--type-steps", Math.min(chars, 60));
+    el.style.setProperty("--type-time", `${Math.min(chars * 55, 1700)}ms`);
+    el.classList.add("typing");
+    // The cursor blinks a little after the words are typed, then goes.
+    setTimeout(() => el.classList.remove("typing"), Math.min(chars * 55, 1700) + 1400);
+  }
+}
+
+/**
+ * Sections lower down the page fade and rise in as they are scrolled to, and their headings type themselves out.
  * Sections that are already on screen when the page opens show at once. Visitors who prefer less motion see no effect.
  */
 export function ScrollReveal() {
@@ -80,6 +104,7 @@ export function ScrollReveal() {
       for (const entry of entries) {
         if (!entry.isIntersecting) continue;
         entry.target.classList.add("seen");
+        typeIn(entry.target);
         watcher.unobserve(entry.target);
       }
     }, { rootMargin: "0px 0px -8% 0px", threshold: 0.01 });
@@ -100,7 +125,7 @@ export function ScrollReveal() {
     // At the very bottom, the last parts can't scroll any higher, so show whatever is left.
     const onScroll = () => {
       if (scrollY + innerHeight < document.documentElement.scrollHeight - 60) return;
-      document.querySelectorAll(".will-reveal:not(.seen)").forEach((el) => { el.classList.add("seen"); watcher.unobserve(el); });
+      document.querySelectorAll(".will-reveal:not(.seen)").forEach((el) => { el.classList.add("seen"); typeIn(el); watcher.unobserve(el); });
     };
     addEventListener("scroll", onScroll, { passive: true });
     return () => { watcher.disconnect(); added.disconnect(); removeEventListener("scroll", onScroll); };

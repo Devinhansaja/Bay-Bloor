@@ -70,7 +70,7 @@
 }
 [data-theme="night"] {
   .hero-media img, .circles img, .cat img, .promo img, .product-media img, .garment img, .craft-media img,
-  .look-card img, .zoom-panel img, .newsletter img, .qv-stage img, .thumbs img, .cart-items img, .look img, .lookbook img, .offer-banner-photo, .gallery-slide img, .gallery-tile img, .empty img { filter: brightness(.82) sepia(.18); }
+  .look-card img, .zoom-panel img, .newsletter img, .qv-stage img, .thumbs img, .cart-items img, .look img, .lookbook img, .offer-banner-photo, .gallery-card-photo img, .gallery-tile img, .empty img { filter: brightness(.82) sepia(.18); }
   .promo { background: #a59b8c; --muted: #37322b; }
   .footer { color: #dcc6a0; --white: #ead6b2; }
 }

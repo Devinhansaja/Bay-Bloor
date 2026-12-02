@@ -144,3 +144,14 @@
 .will-reveal { opacity: 0; translate: 0 48px; transition: opacity .8s ease, translate .9s cubic-bezier(.2, .7, .2, 1); }
 .will-reveal.seen { opacity: 1; translate: none; }
 @media (prefers-reduced-motion: reduce) { .will-reveal { opacity: 1; translate: none; transition: none; } }
+/* Headings type themselves out, with a blinking cursor */
+.typing { position: relative; animation: type-in var(--type-time) steps(var(--type-steps), end) both; }
+.typing::after { content: ""; position: absolute; top: 8%; bottom: 8%; left: 0; width: 2px; background: var(--star, currentColor);
+  animation: caret-move var(--type-time) steps(var(--type-steps), end) both, caret-blink .7s step-end infinite; }
+@keyframes type-in {
+  from { clip-path: inset(-10% calc(var(--type-start) - 4px) -10% 0); }
+  to { clip-path: inset(-10% calc(var(--type-end) - 4px) -10% 0); }
+}
+@keyframes caret-move { from { translate: var(--caret-start) 0; } to { translate: var(--caret-end) 0; } }
+@keyframes caret-blink { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typing, .typing::after { animation: none; } .typing::after { display: none; } }

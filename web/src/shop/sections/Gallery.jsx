@@ -1,56 +1,61 @@
 import { useEffect, useRef, useState } from "react";
 import Dialog from "../../shared/Dialog.jsx";
-import { cx, photoUrl } from "../../shared/format.js";
+import { photoUrl } from "../../shared/format.js";
 import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { onOpenGallery, openGallery, useGallery } from "../gallery.js";
 
-/** The gallery photos as a slideshow on the home page. Hidden when there are none. */
+/** The gallery photos on the home page: a row of small cards, the same size as the products, that moves along by itself. */
 export function GallerySlides() {
   const photos = useGallery();
   const ref = useRef(null);
-  const [active, setActive] = useState(0);
-  const count = photos.length;
-  const step = (by) => setActive((n) => (n + by + count) % count);
-  useAutoplay(ref, 4500, () => step(1), { restart: active, enabled: count > 1, threshold: 0.25 });
-  const swipe = useSwipe(step, 50);
+  const row = useRef(null);
 
-  if (!count) return null;
-  const now = active % count;
-  const shown = photos[now];
+  // Move one card along. At the end, go back to the start.
+  const step = (by) => {
+    const list = row.current;
+    if (!list) return;
+    const card = list.firstElementChild?.getBoundingClientRect().width || 200;
+    const atEnd = list.scrollLeft + list.clientWidth >= list.scrollWidth - 4;
+    if (by > 0 && atEnd) list.scrollTo({ left: 0 });
+    else if (by < 0 && list.scrollLeft <= 4) list.scrollTo({ left: list.scrollWidth });
+    else list.scrollBy({ left: by * (card + 20) });
+  };
+  useAutoplay(ref, 3500, () => step(1), { enabled: photos.length > 1, threshold: 0.25 });
+
+  // As many cards fit across as products do in the product list, so they are the same size.
+  useEffect(() => {
+    const list = row.current;
+    if (!list) return undefined;
+    const fit = () => {
+      const min = Math.min(220, innerWidth * 0.42);
+      list.style.setProperty("--cols", Math.max(1, Math.floor((list.clientWidth + 20) / (min + 20))));
+    };
+    fit();
+    const watcher = new ResizeObserver(fit);
+    watcher.observe(list);
+    return () => watcher.disconnect();
+  }, [photos.length]);
+
+  if (!photos.length) return null;
   return (
-    <section ref={ref} className="wrap section gallery-slides" id="gallery-slides" aria-roledescription="carousel" aria-labelledby="galleryTitle" {...swipe}>
+    <section ref={ref} className="wrap section gallery-slides" id="gallery-slides" aria-labelledby="galleryTitle">
       <div className="section-head">
         <div><p className="eyebrow">Moments</p><h2 id="galleryTitle">Our Gallery</h2></div>
-        <button className="link" onClick={() => openGallery()}>View Gallery <Icon name="arrow" /></button>
+        <div className="gallery-head-side">
+          <button className="gallery-arrow" aria-label="Previous photos" onClick={() => step(-1)}>‹</button>
+          <button className="gallery-arrow" aria-label="Next photos" onClick={() => step(1)}>›</button>
+          <button className="link" onClick={() => openGallery()}>View Gallery <Icon name="arrow" /></button>
+        </div>
       </div>
-      <div className="gallery-stage">
+      <div ref={row} className="gallery-row">
         {photos.map((g, i) => (
-          <button key={g.id} className={cx("gallery-slide", i === now && "on")} aria-hidden={i !== now} tabIndex={i === now ? 0 : -1}
-            aria-label={g.title || `Gallery photo ${i + 1}`} onClick={() => openGallery(i)}>
-            <img src={photoUrl(g.photo)} alt="" loading={i === 0 ? undefined : "lazy"} />
+          <button key={g.id} className="gallery-card" style={{ "--i": Math.min(i, 12) }} onClick={() => openGallery(i)}>
+            <span className="gallery-card-photo"><img src={photoUrl(g.photo)} alt="" loading="lazy" /></span>
+            {g.title && <span className="gallery-card-title">{g.title}</span>}
           </button>
         ))}
-        {(shown.title || shown.details) && (
-          <div key={shown.id} className="gallery-caption">
-            {shown.title && <strong>{shown.title}</strong>}
-            {shown.details && <span>{shown.details}</span>}
-          </div>
-        )}
-        {count > 1 && (
-          <>
-            <button className="gallery-arrow prev" aria-label="Previous photo" onClick={() => step(-1)}>‹</button>
-            <button className="gallery-arrow next" aria-label="Next photo" onClick={() => step(1)}>›</button>
-          </>
-        )}
       </div>
-      {count > 1 && (
-        <div className="gallery-dots">
-          {photos.map((g, i) => (
-            <button key={g.id} className={cx("dot", i === now && "on")} aria-label={`Show photo ${i + 1}`} aria-current={i === now} onClick={() => setActive(i)} />
-          ))}
-        </div>
-      )}
     </section>
   );
 }

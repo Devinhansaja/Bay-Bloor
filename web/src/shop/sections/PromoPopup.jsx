@@ -31,18 +31,30 @@ export default function PromoPopup() {
   if (!promo) return null;
   const close = () => { markSeen(promo.id); setPromo(null); };
   const dates = promoDates(promo);
+  if (promo.photo) {
+    // The photo is shown whole, like a poster, with the buttons under it.
+    return (
+      <Dialog open onClose={close} className="modal promo-popup poster" aria-label={promo.title}>
+        <button className="icon-btn close" aria-label="Close" onClick={close}>✕</button>
+        <img src={photoUrl(promo.photo)} alt={[promo.title, promo.details].filter(Boolean).join(". ")} />
+        <div className="promo-popup-actions">
+          <PromoButton promo={promo} onClick={close} label="Shop the Offer" toOffer />
+          <button className="promo-later" onClick={close}>Maybe Later</button>
+        </div>
+      </Dialog>
+    );
+  }
   return (
-    <Dialog open onClose={close} className={promo.photo ? "modal promo-popup" : "modal promo-popup no-photo"} aria-labelledby="promoPopupTitle">
+    <Dialog open onClose={close} className="modal promo-popup no-photo" aria-labelledby="promoPopupTitle">
       <button className="icon-btn close" aria-label="Close" onClick={close}>✕</button>
-      {promo.photo && <img src={photoUrl(promo.photo)} alt="" />}
       <div>
         <p className="promo-tag">{promo.kind === "event" ? "Event" : "Offer"}{dates && <span> · {dates}</span>}</p>
         <h2 id="promoPopupTitle">{promo.title}</h2>
         {promo.details && <p className="promo-details">{promo.details}</p>}
         <OfferItems promo={promo} onClick={close} limit={4} />
         <div className="promo-popup-actions">
-          <PromoButton promo={promo} onClick={close} />
-          <button className="btn light" onClick={close}>No Thanks</button>
+          <PromoButton promo={promo} onClick={close} label="Shop the Offer" toOffer />
+          <button className="promo-later" onClick={close}>Maybe Later</button>
         </div>
       </div>
     </Dialog>
