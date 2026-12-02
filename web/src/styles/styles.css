@@ -150,6 +150,19 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .price s { color: var(--muted); font-weight: 400; margin-left: 8px; }
 .stars { color: var(--star); font-size: 13px; letter-spacing: 1px; }
 .stars small { color: var(--muted); letter-spacing: 0; margin-left: 6px; }
+/* Offers & Events from the admin panel */
+.promo-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 460px), 1fr)); gap: 20px; }
+.promo-card { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); overflow: hidden; border: 1px solid var(--line); border-radius: 14px; background: var(--white); animation: rise .5s both; }
+.promo-card.no-photo { grid-template-columns: minmax(0, 1fr); border-top: 4px solid var(--star); }
+.promo-card img { width: 100%; height: 100%; min-height: 220px; object-fit: cover; object-position: 50% 12%; }
+.promo-card > div { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 24px; }
+.promo-tag { color: var(--star); font-size: 11px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.promo-tag span { color: var(--muted); letter-spacing: .04em; }
+.promo-card h3 { font: 500 clamp(22px, 2.2vw, 28px) / 1.15 var(--serif); }
+.promo-details { color: var(--muted); font-size: 14px; white-space: pre-line; }
+.promo-card .btn { margin-top: auto; white-space: nowrap; }
+@media (max-width: 560px) { .promo-card { grid-template-columns: minmax(0, 1fr); } .promo-card img { height: 200px; min-height: 0; } }
+
 .empty:has(img) { display: flex; align-items: center; justify-content: center; gap: 30px; text-align: left; }
 .empty img { width: 150px; border-radius: 10px; }
 .empty .btn { margin-top: 16px; }
@@ -252,8 +265,6 @@ body:has(dialog[open]) { overflow: hidden; }
 .toast { position: fixed; left: 50%; bottom: 24px; translate: -50% 20px; background: var(--ink); color: var(--white); padding: 12px 20px; border-radius: 8px; font-size: 14px; opacity: 0; visibility: hidden; transition: .3s; width: max-content; max-width: 90vw; border: 0; margin: 0; inset: auto auto 24px 50%; }
 .toast.show { opacity: 1; visibility: visible; translate: -50% 0; }
 
-.js .reveal { opacity: 0; translate: 0 28px; transition: opacity .7s, translate .7s; }
-.js .reveal.in { opacity: 1; translate: 0 0; }
 
 /* Responsive */
 @media (max-width: 1100px) {

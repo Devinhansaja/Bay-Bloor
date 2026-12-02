@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
 
 const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
 const watchMotion = (notify) => {
@@ -7,22 +7,6 @@ const watchMotion = (notify) => {
 };
 export const prefersReducedMotion = () => motionQuery.matches;
 export const useReducedMotion = () => useSyncExternalStore(watchMotion, prefersReducedMotion);
-
-/** True from the first time the element scrolls into view. */
-export function useInView(threshold = 0.15) {
-  const ref = useRef(null);
-  const [seen, setSeen] = useState(false);
-  useEffect(() => {
-    const watcher = new IntersectionObserver(([entry]) => {
-      if (!entry.isIntersecting) return;
-      setSeen(true);
-      watcher.disconnect();
-    }, { threshold });
-    watcher.observe(ref.current);
-    return () => watcher.disconnect();
-  }, [threshold]);
-  return [ref, seen];
-}
 
 /**
  * Repeats an action while the element is on screen and nobody is using it or an open window.
@@ -53,27 +37,6 @@ export function useScrollFrame(action) {
     run();
     addEventListener("scroll", queue, { passive: true });
     return () => { removeEventListener("scroll", queue); cancelAnimationFrame(frame); };
-  }, []);
-}
-
-/** Runs when the page layout changes: after a real resize, or when the fonts finish loading. */
-export function useLayoutChange(action) {
-  const run = useEffectEvent(action);
-  useEffect(() => {
-    let width = innerWidth, height = innerHeight, timer, active = true;
-    const onResize = () => {
-      clearTimeout(timer);
-      timer = setTimeout(() => {
-        // Phone toolbars change only the height while scrolling. Ignore that.
-        if (innerWidth === width && (innerWidth <= 900 || innerHeight === height)) return;
-        width = innerWidth;
-        height = innerHeight;
-        run();
-      }, 150);
-    };
-    addEventListener("resize", onResize);
-    document.fonts?.ready.then(() => { if (active) run(); });
-    return () => { active = false; clearTimeout(timer); removeEventListener("resize", onResize); };
   }, []);
 }
 

@@ -7,6 +7,7 @@ const { db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToke
 const { HttpError, need } = require("./http.js");
 const { createCheckout, handleWebhook, paymentChecklist, paymentsReady, syncSession } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
+const { COLLECTIONS, addPromo, allPromos, cleanPromo, deletePromo, livePromos, today, updatePromo } = require("./promos.js");
 const { CATEGORIES, MAX_PHOTOS, addProduct, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
 
 const STATUSES = ["new", "processing", "shipped", "completed", "cancelled"];
@@ -72,12 +73,14 @@ async function adminData(req) {
   const settings = await getSettings();
   const orders = await db.all("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500");
   const products = await db.all("SELECT * FROM products ORDER BY sort, id");
+  const promos = await allPromos();
   const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(total), 0) AS revenue,
     COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders WHERE payment = 'paid' AND live = ?`, LIVE ? 1 : 0);
   return {
     stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: CATEGORIES, statuses: STATUSES,
     orders: orders.map((o) => ({ ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : {} })),
     products: products.map(toProduct),
+    promos, collections: COLLECTIONS, today: today(),
     settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
     payments: {
       checklist: paymentChecklist(settings, req.https), ready: paymentsReady(settings, req.https),
@@ -135,6 +138,16 @@ async function admin(req, route) {
     need(await updateProduct(product, await cleanProduct(body, old)), "Product not found.", 404);
     return reply({ ok: true });
   }
+  if (route === "/promos" && method === "POST") return reply({ id: await addPromo(await cleanPromo(await readJson(req))) });
+  const promo = route.match(/^\/promos\/(p[0-9a-f]{8})$/)?.[1];
+  if (promo && method === "PUT") {
+    need(await updatePromo(promo, await cleanPromo(await readJson(req))), "Offer or event not found.", 404);
+    return reply({ ok: true });
+  }
+  if (promo && method === "DELETE") {
+    need(await deletePromo(promo), "Offer or event not found.", 404);
+    return reply({ ok: true });
+  }
   if (product && method === "DELETE") {
     need(await db.run("DELETE FROM products WHERE id = ?", product), "Product not found.", 404);
     return reply({ ok: true });
@@ -169,6 +182,7 @@ async function route(req) {
     // Online, before a database is connected: the shop works, with orders by email.
     if (path === "/api/products" && get) return reply(await shopProducts());
     if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
+    if (path === "/api/promos" && get) return reply([]);
     throw new HttpError(503, "This isn't ready yet. Connect a database in Vercel, then redeploy.");
   }
   await ready();
@@ -181,6 +195,7 @@ async function route(req) {
   if (path === "/api/checkout" && method === "POST") return checkout(req);
   if (path === "/api/order" && method === "GET") return orderState(req);
   if (path === "/api/products" && get) return reply(await shopProducts());
+  if (path === "/api/promos" && get) return reply(await livePromos());
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     return reply({ payments: paymentsReady(settings, req.https), shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe" });

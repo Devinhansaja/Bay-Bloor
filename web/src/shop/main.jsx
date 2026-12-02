@@ -9,8 +9,6 @@ import ErrorBoundary from "../shared/ErrorBoundary.jsx";
 import App from "./App.jsx";
 import { ShopProvider } from "./ShopContext.jsx";
 
-document.documentElement.classList.add("js"); // turns on the scroll-in animations
-
 async function loadProducts() {
   try {
     const r = await fetch("/api/products");

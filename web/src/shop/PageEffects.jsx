@@ -1,19 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { clamp, cx } from "../shared/format.js";
-import { prefersReducedMotion, useInView, useLayoutChange, useScrollFrame } from "../shared/hooks.js";
+import { cx } from "../shared/format.js";
+import { prefersReducedMotion } from "../shared/hooks.js";
 import { showIntro } from "./startup.js";
-
-/** The gold line at the top that shows how far down the page you are. */
-export function ScrollLine() {
-  const ref = useRef(null);
-  const update = () => {
-    const max = document.documentElement.scrollHeight - innerHeight;
-    ref.current.style.scale = `${max > 0 ? clamp(scrollY / max) : 0} 1`;
-  };
-  useScrollFrame(update);
-  useLayoutChange(update);
-  return <div className="scroll-line" ref={ref} aria-hidden="true" />;
-}
 
 /** The small "B" that follows the mouse. */
 export function Cursor() {
@@ -62,17 +50,15 @@ export function Intro() {
   return visible && <div className="intro" aria-hidden="true"><img src="/images/logo.png" alt="" /></div>;
 }
 
-/** Fades a section in when it scrolls into view. */
+/** A section with the "reveal" spacing. */
 export function Reveal({ as: Tag = "section", className, children, ...props }) {
-  const [ref, seen] = useInView(0.08);
-  return <Tag {...props} ref={ref} className={cx(className, "reveal", seen && "in")}>{children}</Tag>;
+  return <Tag {...props} className={cx(className, "reveal")}>{children}</Tag>;
 }
 
-/** A heading whose lines slide up one after another. */
+/** A heading with each line on its own row. */
 export function LinesHeading({ lines, className }) {
-  const [ref, seen] = useInView();
   return (
-    <h2 ref={ref} data-lines="" className={cx(className, seen && "in")}>
+    <h2 data-lines="" className={className}>
       {lines.map((line, i) => <span className="line" key={i}><span>{line}</span></span>)}
     </h2>
   );

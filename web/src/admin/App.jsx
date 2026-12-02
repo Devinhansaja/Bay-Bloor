@@ -6,9 +6,10 @@ import { api, onSignedOut } from "./api.js";
 import Login from "./Login.jsx";
 import Orders from "./Orders.jsx";
 import Products from "./Products.jsx";
+import Promos from "./Promos.jsx";
 import Settings from "./Settings.jsx";
 
-const TABS = [["Orders", Orders], ["Products", Products], ["Settings", Settings]];
+const TABS = [["Orders", Orders], ["Products", Products], ["Offers & Events", Promos], ["Settings", Settings]];
 
 function Dashboard({ data, refresh, onSignOut }) {
   const [tab, setTab] = useState(0);
@@ -26,7 +27,7 @@ function Dashboard({ data, refresh, onSignOut }) {
       <aside>
         <div className="brand"><img src="/images/logo.png" alt="" /><span>Bay &amp; Bloor<small>Admin</small></span></div>
         {/* --tab slides the gold highlight */}
-        <nav style={{ "--tab": tab }}>
+        <nav style={{ "--tab": tab, "--tabs": TABS.length }}>
           {TABS.map(([label], i) => (
             <button key={label} className={i === tab ? "active" : undefined} aria-current={i === tab ? "page" : undefined}
               onClick={() => setTab(i)}>{label}</button>

@@ -1,5 +1,3 @@
-import { cx } from "../../shared/format.js";
-import { useInView } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
 import { ChristmasCredit } from "../christmas/ChristmasSection.jsx";
@@ -58,7 +56,6 @@ const COLLECTION_LINKS = [["business", "Business Wear"], ["casual", "Casual Wear
 const FilterLinks = ({ links }) => links.map(([filter, label]) => <FilterLink key={filter} filter={filter}>{label}</FilterLink>);
 
 export function Footer() {
-  const [wordmark, seen] = useInView();
   return (
     <footer className="footer">
       <div className="wrap footer-grid">
@@ -80,7 +77,7 @@ export function Footer() {
         </nav>
       </div>
       <ChristmasCredit />
-      <p ref={wordmark} className={cx("wordmark", seen && "in")} aria-hidden="true">BAY &amp; BLOOR</p>
+      <p className="wordmark" aria-hidden="true">BAY &amp; BLOOR</p>
     </footer>
   );
 }

@@ -10,13 +10,14 @@ import Header from "./sections/Header.jsx";
 import Hero from "./sections/Hero.jsx";
 import Lookbook from "./sections/Lookbook.jsx";
 import ProductRail from "./sections/ProductRail.jsx";
+import Offers from "./sections/Offers.jsx";
 import Showcase from "./sections/Showcase.jsx";
 import Zoom from "./sections/Zoom.jsx";
 import CartDrawer from "./windows/CartDrawer.jsx";
 import LookbookDialog from "./windows/LookbookDialog.jsx";
 import QuickView from "./windows/QuickView.jsx";
 import ThanksDialog from "./windows/ThanksDialog.jsx";
-import { Cursor, Intro, ScrollLine } from "./PageEffects.jsx";
+import { Cursor, Intro } from "./PageEffects.jsx";
 
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
@@ -29,7 +30,6 @@ export default function App() {
 
   return (
     <>
-      <ScrollLine />
       <Cursor />
       <Header onOpenCart={() => setCartOpen(true)} />
       <main>
@@ -37,6 +37,7 @@ export default function App() {
         <Circles />
         <Ticker />
         <ChristmasSection />
+        <Offers />
         <Showcase />
         <Categories />
         <Promos />

@@ -7,7 +7,7 @@ let db = null; // stays empty online until a database is connected
 if (DATABASE_READY) db = CLOUD ? require("./database/postgres.js").open(DATABASE_URL) : require("./database/sqlite.js").open(DATA);
 
 // Raise this when the tables change, so the online database is updated too.
-const VERSION = 1;
+const VERSION = 2;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
@@ -28,6 +28,12 @@ const TABLES = [
   "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, expires BIGINT NOT NULL)",
   "CREATE TABLE IF NOT EXISTS limits (id TEXT PRIMARY KEY, used INTEGER NOT NULL, resets_at BIGINT NOT NULL)",
+  // Offers and events. Dates are text such as 2026-12-24; empty means no limit.
+  `CREATE TABLE IF NOT EXISTS promos (
+    id TEXT PRIMARY KEY, kind TEXT NOT NULL, title TEXT NOT NULL, details TEXT NOT NULL DEFAULT '',
+    starts TEXT NOT NULL DEFAULT '', ends TEXT NOT NULL DEFAULT '', photo TEXT NOT NULL DEFAULT '',
+    link TEXT NOT NULL DEFAULT '', button TEXT NOT NULL DEFAULT '', visible INTEGER NOT NULL DEFAULT 1, created_at BIGINT NOT NULL
+  )`,
 ];
 // Columns that stores made with the first version don't have. qty empty: stock isn't counted.
 // shipping_cents empty: the store's delivery fee is used.

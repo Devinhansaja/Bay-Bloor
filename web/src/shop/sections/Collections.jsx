@@ -1,6 +1,4 @@
 import { Fragment } from "react";
-import { cx } from "../../shared/format.js";
-import { useInView } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { christmas } from "../christmas/season.js";
 import { Lines, Reveal } from "../PageEffects.jsx";
@@ -52,14 +50,13 @@ export function Ticker() {
 }
 
 export function Categories() {
-  const [cards, seen] = useInView();
   return (
     <Reveal className="wrap section" id="categories">
       <div className="section-head">
         <div><p className="eyebrow">Shop by Category</p><h2><Lines of={["Find Your", "Perfect Style"]} /></h2></div>
         <FilterLink filter="all" className="link">View All Products <Icon name="arrow" /></FilterLink>
       </div>
-      <div ref={cards} className={cx("cats reveal-cards", seen && "in")}>
+      <div className="cats">
         {CARDS.map(([filter, label, image], i) => (
           <FilterLink key={filter} filter={filter} className="cat" style={{ "--i": i }}>
             <img src={`/images/${image}`} alt="" loading="lazy" />
