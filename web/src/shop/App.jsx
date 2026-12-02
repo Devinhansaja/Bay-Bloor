@@ -8,6 +8,7 @@ import Header from "./sections/Header.jsx";
 import Lookbook from "./sections/Lookbook.jsx";
 import ProductRail from "./sections/ProductRail.jsx";
 import Offers from "./sections/Offers.jsx";
+import PromoPopup from "./sections/PromoPopup.jsx";
 import Showcase from "./sections/Showcase.jsx";
 import TopBanner from "./sections/TopBanner.jsx";
 import Zoom from "./sections/Zoom.jsx";
@@ -49,6 +50,7 @@ export default function App() {
       <QuickView />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
       <ThanksDialog />
+      <PromoPopup />
       <ToastHost />
       <Intro />
     </>

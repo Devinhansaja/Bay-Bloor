@@ -1,4 +1,4 @@
-import { useEffect, useRef, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useReducedMotion } from "../../shared/hooks.js";
 import { christmas } from "./season.js";
 
@@ -63,7 +63,56 @@ function Snow() {
   return <canvas ref={ref} className="snow" aria-hidden="true" />;
 }
 
-/** Snow, and the button that turns the snow off. Visitors who prefer less motion get neither. */
+/* ---------- Santa's sleigh ---------- */
+// A flight starts every 15 seconds while one of these sections is on screen.
+// Flights take turns: one in front of the words, the next behind them.
+const EVERY = 15_000;
+const CHECK_AGAIN = 1_000;
+const SPARKLES = [0, 1, 2, 3, 4, 5, 6, 7];
+let lastStart = Date.now() - EVERY + 3_000; // the first flight comes soon after the page opens
+let flightCount = 0;
+
+function Flights() {
+  const ref = useRef(null);
+  const [flight, setFlight] = useState(null); // { number, front } while flying
+
+  useEffect(() => {
+    if (flight) return undefined;
+    let onScreen = false;
+    const watcher = new IntersectionObserver(([entry]) => { onScreen = entry.isIntersecting; }, { threshold: 0.3 });
+    watcher.observe(ref.current);
+    const timer = setInterval(() => {
+      // Fly only while someone can see this section, and no window such as the bag is open.
+      if (!onScreen || document.hidden || document.querySelector("dialog[open]") || Date.now() - lastStart < EVERY) return;
+      lastStart = Date.now();
+      flightCount += 1;
+      setFlight({ number: flightCount, front: flightCount % 2 === 1 });
+    }, CHECK_AGAIN);
+    return () => { clearInterval(timer); watcher.disconnect(); };
+  }, [flight]);
+
+  return (
+    <div ref={ref} className={flight?.front ? "sleigh-sky front" : "sleigh-sky"} aria-hidden="true">
+      {flight && (
+        <div key={flight.number} className="sleigh" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFlight(null); }}>
+          <div className="sleigh-wave">
+            {SPARKLES.map((i) => <i key={i} style={{ "--i": i }} />)}
+            <img src="/images/site/santa-sleigh.webp" alt="" width="480" height="216" />
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Santa flies through a section now and then. Put this inside a section that has the "santa-sky" class. */
+export function SantaFlights() {
+  const active = useEffectsOn();
+  const reduced = useReducedMotion();
+  return christmas && active && !reduced ? <Flights /> : null;
+}
+
+/** Snow, and the button that turns the snow and Santa off. Visitors who prefer less motion get neither. */
 export function ChristmasEffects() {
   const active = useEffectsOn();
   const reduced = useReducedMotion();
@@ -71,7 +120,7 @@ export function ChristmasEffects() {
   return (
     <>
       {active && <Snow />}
-      <button className="xmas-toggle" aria-pressed={active} aria-label="Christmas effects" title={active ? "Turn off snow" : "Turn on snow"}
+      <button className="xmas-toggle" aria-pressed={active} aria-label="Christmas effects" title={active ? "Turn off snow and Santa" : "Turn on snow and Santa"}
         onClick={() => setOn(!active)}><span aria-hidden="true">❄</span></button>
     </>
   );

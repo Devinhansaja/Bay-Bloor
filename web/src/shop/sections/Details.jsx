@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { useAutoplay } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
+import { SantaFlights } from "../christmas/Effects.jsx";
 import { LinesHeading } from "../PageEffects.jsx";
 import { useShop } from "../ShopContext.jsx";
 
@@ -25,7 +26,8 @@ export default function Details() {
   });
 
   return (
-    <section ref={ref} className="wrap craft">
+    <section ref={ref} className="wrap craft santa-sky">
+      <SantaFlights />
       <div className="craft-copy">
         <p className="eyebrow">The Details</p>
         <LinesHeading lines={["Cut To Be", "Noticed."]} />

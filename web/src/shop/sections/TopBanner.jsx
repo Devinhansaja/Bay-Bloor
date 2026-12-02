@@ -1,9 +1,11 @@
 import { FilterLink } from "../ShopContext.jsx";
+import OfferBar from "./OfferBar.jsx";
 
 /** The "Collection 2026" banner at the top of the page. It drifts slowly and has a soft shine. */
 export default function TopBanner() {
   return (
     <section className="top-banner" id="home" aria-label="Collection 2026">
+      <OfferBar />
       <FilterLink filter="all" className="top-banner-stage">
         {/* A blurred copy fills the space on very wide screens, so the picture is never cut */}
         <img className="top-banner-fill" src="/images/site/banner-1.webp" alt="" />
