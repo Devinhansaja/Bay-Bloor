@@ -261,3 +261,6 @@ dialog[open]::backdrop { animation: fade .3s; }
 .gallery-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .photo.gallery-photo { width: 220px; }
 .photo.gallery-photo img { width: 220px; height: 165px; object-position: 50% 30%; }
+.price-drop { display: grid; gap: 8px; }
+.price-drop.new { border-color: var(--gold); }
+.price-drop s { color: var(--muted); }

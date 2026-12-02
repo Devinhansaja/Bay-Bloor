@@ -241,12 +241,38 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 
 /* The newest offer pops up once */
 .promo-popup { width: min(760px, 94vw); padding: 0; overflow: hidden; border-radius: 22px; }
-.promo-popup.no-photo { border-top: 5px solid var(--star); }
 .promo-popup > div { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 44px 34px 34px; }
 .promo-popup h2 { font: 500 clamp(28px, 3.2vw, 40px) / 1.1 var(--serif); }
 .promo-popup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 26px; margin-top: 10px; }
 .promo-later { padding: 10px 6px; font-weight: 500; }
 .promo-later:hover { text-decoration: underline; text-underline-offset: 4px; }
+/* An offer without a photo: its items' photos beside the words */
+.offer-card[open] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); width: min(900px, 94vw); }
+.offer-card.words-only[open] { grid-template-columns: minmax(0, 1fr); width: min(560px, 94vw); text-align: center;
+  background: radial-gradient(120% 90% at 50% 0%, color-mix(in srgb, var(--star) 22%, transparent), transparent 60%), var(--white); }
+.offer-card.words-only .offer-card-copy { align-items: center; padding: 56px 40px 40px; }
+.offer-card.words-only .promo-popup-actions { justify-content: center; }
+.offer-card > .offer-card-photos { --tall: 440px; display: grid; align-items: stretch; justify-content: stretch; grid-template-rows: minmax(var(--tall), 1fr); gap: 3px; padding: 0; background: var(--line); }
+.offer-card-photos.n2 { grid-template-columns: 1fr 1fr; }
+.offer-card-photos.n3, .offer-card-photos.n4 { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(2, minmax(calc(var(--tall) / 2), 1fr)); }
+.offer-card-photos.n3 button:first-child { grid-row: span 2; }
+.offer-card-photos button { position: relative; overflow: hidden; min-height: 0; }
+.offer-card-photos img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 10%; transition: scale .5s; }
+.offer-card-photos button:hover img { scale: 1.05; }
+.promo-popup > .offer-card-copy { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 12px; padding: 48px 38px 36px; }
+.offer-card .promo-tag { display: inline-block; padding: 5px 12px; border-radius: 20px; background: color-mix(in srgb, var(--star) 16%, transparent); }
+.offer-card h2 { font: 500 clamp(30px, 3.6vw, 46px) / 1.05 var(--serif); overflow-wrap: anywhere; }
+.offer-card-items { width: 100%; margin: 4px 0 6px; padding: 0; list-style: none; border-top: 1px solid var(--line); }
+.offer-card-items li { border-bottom: 1px solid var(--line); }
+.offer-card-items button { display: flex; width: 100%; justify-content: space-between; gap: 14px; padding: 10px 2px; text-align: left; font-size: 14px; }
+.offer-card-items button:hover span { color: var(--star); }
+.offer-card-items b { white-space: nowrap; }
+.offer-card-items .more { padding: 9px 2px; color: var(--muted); font-size: 13px; }
+@media (max-width: 720px) {
+  .offer-card[open] { grid-template-columns: minmax(0, 1fr); max-height: 92dvh; overflow-y: auto; }
+  .offer-card > .offer-card-photos { --tall: 260px; }
+  .promo-popup > .offer-card-copy { padding: 26px 22px 24px; }
+}
 /* An offer photo is shown whole, like a poster, with the buttons under it */
 .promo-popup.poster { width: min(1260px, 94vw); }
 .promo-popup.poster > img { display: block; width: 100%; height: auto; max-height: calc(100dvh - 170px); object-fit: contain; background: #111; }
@@ -445,3 +471,12 @@ body:has(dialog[open]) { overflow: hidden; }
   .features a, .features li { gap: 12px; }
   .features svg { font-size: 24px; }
 }
+
+/* After a price drop: the old price crossed out, the new price, and how much less */
+.on-sale { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; }
+.on-sale s { color: var(--muted); font-weight: 400; text-decoration-thickness: 1px; }
+.on-sale b { color: #c0392b; font-weight: 700; }
+[data-theme="dark"] .on-sale b, [data-theme="night"] .on-sale b { color: #ff7b6b; }
+.sale-off { padding: 1px 7px; border-radius: 20px; background: #c0392b; color: #fff; font-size: .78em; font-weight: 700; }
+.offer-card-price, .offer-item-price { white-space: nowrap; font-weight: 700; }
+.offer-banner .on-sale s, .offer-poster .on-sale s { color: inherit; opacity: .7; }

@@ -16,6 +16,8 @@ const startValues = (p) => ({
   shipping: p && p.shipping !== null ? p.shipping.toFixed(2) : "",
   desc: p?.desc || "",
   tags: p?.tags || [],
+  showWas: Boolean(p?.was), // after a price drop: show the old price crossed out
+  was: p?.was ? p.was.toFixed(2) : "",
   inStock: p ? p.inStock : true,
   visible: p ? p.visible : true,
 });
@@ -84,6 +86,32 @@ function Photos({ photos, setPhotos, max, uploading, onUpload }) {
         {uploading ? "Uploading…" : "Upload Photos"}
         <input type="file" id="upload" accept="image/jpeg,image/png,image/webp" multiple disabled={off} onChange={onUpload} />
       </label>
+    </fieldset>
+  );
+}
+
+/** After a price drop: show only the new price, or the old price crossed out beside it. */
+function PriceDrop({ values, setValues, savedPrice }) {
+  const price = Number(values.price);
+  const dropped = savedPrice > 0 && price > 0 && price < savedPrice; // lowered in this edit
+  const choose = (showWas) => setValues((v) => ({
+    ...v, showWas, was: showWas && !v.was && savedPrice > Number(v.price) ? savedPrice.toFixed(2) : v.was,
+  }));
+  return (
+    <fieldset className={dropped && !values.showWas ? "price-drop new" : "price-drop"}>
+      <legend>Price drop</legend>
+      {dropped && <p className="hint">The price is lower than before (CAD {savedPrice.toFixed(2)}). Choose how the shop shows it.</p>}
+      <label className="check"><input type="radio" name="priceDrop" checked={!values.showWas} onChange={() => choose(false)} /> Show the new price only</label>
+      <label className="check"><input type="radio" name="priceDrop" checked={values.showWas} onChange={() => choose(true)} /> Show the old price crossed out, then the new price</label>
+      {values.showWas && (
+        <label>Old price (CAD)
+          <input type="number" min="0.5" max="100000" step="0.01" required value={values.was}
+            onChange={(e) => setValues((v) => ({ ...v, was: e.target.value }))} placeholder="Higher than the new price" />
+        </label>
+      )}
+      {values.showWas && Number(values.was) > price && price > 0 && (
+        <p className="hint">The shop shows: <s>CAD {Number(values.was).toFixed(2)}</s> <b>CAD {price.toFixed(2)}</b></p>
+      )}
     </fieldset>
   );
 }
@@ -172,11 +200,11 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
 
   async function onSubmit(e) {
     e.preventDefault();
-    const { qty, sizes, ...rest } = values;
+    const { qty, sizes, showWas, was, ...rest } = values;
     const allColours = addColours(colours, colourText); // include a colour that was typed but not added yet
     setColours(allColours);
     setColourText("");
-    const body = { ...rest, sizes: sizes.split(","), colours: allColours, photos };
+    const body = { ...rest, sizes: sizes.split(","), colours: allColours, photos, was: showWas ? was : "" };
     // Send the quantity only if it was changed, so a sale made meanwhile is kept.
     if (!product || qty !== String(product.qty ?? "")) body.qty = qty;
     setSaving(true);
@@ -224,6 +252,7 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
           Quantity covers all sizes and colours together, and goes down when an order is paid online.
           Enter 0 for sold out, or 0 shipping for free delivery.
         </p>
+        <PriceDrop values={values} setValues={setValues} savedPrice={product?.price || 0} />
         <label>Description <textarea {...field("desc")} rows="3" maxLength="1000" /></label>
         <Colours colours={colours} setColours={setColours} text={colourText} setText={setColourText} />
         <fieldset>

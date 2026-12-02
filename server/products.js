@@ -12,6 +12,7 @@ const toProduct = (r) => ({
   sizes: JSON.parse(r.sizes), tags: JSON.parse(r.tags), rating: r.rating, reviews: r.reviews,
   inStock: Boolean(r.in_stock), visible: Boolean(r.visible),
   tagNo: r.tag_no, colours: JSON.parse(r.colours), qty: r.qty, shipping: r.shipping_cents === null ? null : r.shipping_cents / 100,
+  was: r.was_cents ? r.was_cents / 100 : null,
 });
 
 // What shoppers get: the most they can order, not the full stock count.
@@ -39,6 +40,12 @@ async function cleanProduct(b, old = null) {
   const cents = b.price === "" || b.price === null ? 0 : Math.round(Number(b.price) * 100);
   need(Number.isSafeInteger(cents) && (cents === 0 || cents >= 50) && cents <= 10_000_000, "Enter a price from CAD 0.50 to CAD 100,000, or leave it empty.");
 
+  // After a price drop the shop can show the old price crossed out. It must be higher than the new price.
+  const was = empty(b.was) ? null : Math.round(Number(b.was) * 100);
+  need(was === null || (Number.isSafeInteger(was) && was <= 10_000_000), "Enter the old price in CAD, or choose to show the new price only.");
+  need(was === null || cents > 0, "Enter the new price before showing an old price.");
+  need(was === null || was > cents, "The old price must be higher than the new price.");
+
   const tags = await validTags();
   const photos = list(b.photos).filter(isPhoto);
   need(photos.length, "Please add at least one photo.");
@@ -59,7 +66,7 @@ async function cleanProduct(b, old = null) {
     name, description: text(b.desc, 1000), price_cents: cents, photos: JSON.stringify(photos),
     sizes: options(b.sizes), tags: JSON.stringify([...new Set(list(b.tags))].filter((t) => tags.has(t))),
     in_stock: b.inStock === false ? 0 : 1, visible: b.visible === false ? 0 : 1,
-    tag_no: tagNo, colours: options(b.colours), shipping_cents: shipping,
+    tag_no: tagNo, colours: options(b.colours), shipping_cents: shipping, was_cents: was,
     // Left out when it wasn't edited, so saving a product can't undo a sale made meanwhile.
     ...(old && b.qty === undefined ? {} : { qty }),
   };

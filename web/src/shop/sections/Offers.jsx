@@ -2,9 +2,10 @@ import { useRef, useState } from "react";
 import { cx, photoUrl } from "../../shared/format.js";
 import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
-import { isList, photoOf, priceText } from "../catalogue.js";
+import { isList, photoOf } from "../catalogue.js";
 import { usePromos } from "../promos.js";
 import { useShop } from "../ShopContext.jsx";
+import Price from "../Price.jsx";
 
 const shortDate = (text) => new Date(`${text}T12:00:00`).toLocaleDateString("en-CA", { month: "long", day: "numeric" });
 
@@ -48,7 +49,7 @@ export function OfferItems({ promo, onClick, limit = 8 }) {
         {items.slice(0, limit).map((p) => (
           <button key={p.id} className="offer-item" onClick={() => { onClick?.(); openProduct(p.id); }}>
             <img src={photoUrl(photoOf(p))} alt="" loading="lazy" />
-            <span>{p.name}<b>{priceText(p)}</b></span>
+            <span>{p.name}<Price product={p} className="offer-item-price" /></span>
           </button>
         ))}
       </div>

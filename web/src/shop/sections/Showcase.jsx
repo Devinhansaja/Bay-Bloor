@@ -2,11 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { clamp, cx } from "../../shared/format.js";
 import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
-import { photoOf, photoUrl, priceText } from "../catalogue.js";
+import { photoOf, photoUrl } from "../catalogue.js";
 import { magnetic } from "../effects.js";
 import { SantaFlights } from "../christmas/Effects.jsx";
 import { Lines, LinesHeading } from "../PageEffects.jsx";
 import { useShop } from "../ShopContext.jsx";
+import { YEAR } from "../year.js";
+import Price from "../Price.jsx";
 
 /** Up to 7 products marked "featured" in the admin panel, or the first products if none are. */
 export default function Showcase() {
@@ -42,10 +44,10 @@ function Pieces({ pieces }) {
     <section ref={ref} className="drop santa-sky" id="drop" aria-roledescription="carousel" aria-label="The signature collection" {...useSwipe(step, 50)}>
       <SantaFlights />
       <div className="drop-copy">
-        <LinesHeading lines={[<em key="year">2026</em>, "The Signature", "Collection"]} />
+        <LinesHeading lines={[<em key="year">{YEAR}</em>, "The Signature", "Collection"]} />
         <p><Lines of={["Featured looks, from the", "office to the weekend."]} /></p>
         <div className={cx("drop-item", shown !== active && "out")}>
-          <strong>{pieces[shown].name}</strong><span id="dropPrice">{priceText(pieces[shown])}</span>
+          <strong>{pieces[shown].name}</strong><Price product={pieces[shown]} id="dropPrice" />
         </div>
         <button className="btn" onClick={() => openProduct(pieces[active].id)}>Quick View <Icon name="arrow" /></button>
       </div>

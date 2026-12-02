@@ -3,8 +3,9 @@ import Dialog from "../../shared/Dialog.jsx";
 import { cx, money, pad } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { NO_SIZE, coloursOf, hasPrice, photoOf, photoUrl, priceText } from "../catalogue.js";
+import { NO_SIZE, coloursOf, hasPrice, photoOf, photoUrl } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
+import Price from "../Price.jsx";
 
 const onlyOption = (options) => (options.length === 1 ? options[0] : "");
 
@@ -47,7 +48,7 @@ function ProductInfo({ product: p, image, onPhoto }) {
   return (
     <div className="qv-info">
       <h2 id="qvName">{p.name}</h2>
-      <p className="qv-price">{priceText(p)}</p>
+      <p className="qv-price"><Price product={p} /></p>
       <p className="qv-meta">{details(p)}</p>
       <p id="qvDesc">{p.desc}</p>
       <h4>{p.sizes.length > 1 ? "Select Size" : "Size"}</h4>

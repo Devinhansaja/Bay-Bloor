@@ -101,7 +101,8 @@ function typeOne(el, { delay = 0, perChar = 55, most = 1700, last = true } = {})
 function typeIn(section) {
   const found = [...(section.matches(TYPED) ? [section] : []), ...section.querySelectorAll(TYPED)];
   for (const el of found) {
-    typeOne(el, el.matches(BIG) ? { perChar: 150, most: 2600 } : {});
+    // The name over the three photos waits for the photos to come in.
+    typeOne(el, el.matches(BIG) ? { perChar: 150, most: 2600, delay: el.matches(".zoom-word") ? 900 : 0 } : {});
   }
   for (const heading of section.querySelectorAll("h2[data-lines]")) {
     const lines = [...heading.querySelectorAll(".line > span")];
@@ -129,7 +130,7 @@ export function ScrollReveal() {
     const prepare = (el) => {
       if (el.dataset.revealReady || !(el instanceof HTMLElement)) return;
       el.dataset.revealReady = "1";
-      if (el.getBoundingClientRect().top < innerHeight) return; // already in view: no waiting
+      if (el.getBoundingClientRect().top < innerHeight) { el.classList.add("seen"); return; } // already in view: no waiting
       el.classList.add("will-reveal");
       watcher.observe(el);
     };

@@ -1,10 +1,11 @@
 import { useMemo, useRef } from "react";
 import { cx } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
-import { EMAIL, coloursOf, findProducts, titleFor, hasPrice, photoOf, photoUrl, priceText } from "../catalogue.js";
+import { EMAIL, coloursOf, findProducts, titleFor, hasPrice, photoOf, photoUrl } from "../catalogue.js";
 import { tilt } from "../effects.js";
 import { useOfferFor } from "../promos.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
+import Price from "../Price.jsx";
 
 function QuickButton({ product: p, image }) {
   const { addToCart, askPrice, openProduct } = useShop();
@@ -33,7 +34,7 @@ function ProductCard({ product: p, index, offer }) {
         {offer && <span className={cx("offer-tag", p.inStock === false && "low")} title={offer.title}>{offer.kind === "event" ? "Event" : "Offer"}</span>}
       </div>
       <h3>{p.name}</h3>
-      <p className="price">{priceText(p)}</p>
+      <p className="price"><Price product={p} /></p>
       {p.rating > 0 && (
         <p className="stars" aria-label={`${p.rating} out of 5, ${p.reviews} ratings`}>
           {"★".repeat(p.rating)}{"☆".repeat(5 - p.rating)}<small>({p.reviews})</small>

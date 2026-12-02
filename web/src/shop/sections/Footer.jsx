@@ -5,6 +5,7 @@ import { Lines, Reveal } from "../PageEffects.jsx";
 import { ChristmasCredit } from "../christmas/Credit.jsx";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 import { Logo } from "./Header.jsx";
+import { YEAR } from "../year.js";
 
 const Info = ({ icon, title, text }) => <><Icon name={icon} /><div><strong>{title}</strong><small>{text}</small></div></>;
 
@@ -80,7 +81,7 @@ export function Footer() {
           <h4>Contact</h4>
           <a href={PHONE_LINK}>{PHONE}</a>
           <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-          <p>© 2026 Bay &amp; Bloor Designers Inc.</p>
+          <p>© {YEAR} Bay &amp; Bloor Designers Inc.</p>
         </nav>
       </div>
       <ChristmasCredit />
