@@ -145,9 +145,12 @@
 .will-reveal.seen { opacity: 1; translate: none; }
 @media (prefers-reduced-motion: reduce) { .will-reveal { opacity: 1; translate: none; transition: none; } }
 /* Headings type themselves out, with a blinking cursor */
-.typing { position: relative; animation: type-in var(--type-time) steps(var(--type-steps), end) both; }
+.typing { position: relative; animation: type-in var(--type-time) steps(var(--type-steps), end) var(--type-delay, 0s) both; }
 .typing::after { content: ""; position: absolute; top: 8%; bottom: 8%; left: 0; width: 2px; background: var(--star, currentColor);
-  animation: caret-move var(--type-time) steps(var(--type-steps), end) both, caret-blink .7s step-end infinite; }
+  animation: caret-move var(--type-time) steps(var(--type-steps), end) var(--type-delay, 0s) both, caret-blink .7s step-end infinite,
+    caret-wait var(--type-delay, 0s) linear; }
+/* A line waiting for the line before it shows no cursor yet */
+@keyframes caret-wait { from, to { opacity: 0; } }
 @keyframes type-in {
   from { clip-path: inset(-10% calc(var(--type-start) - 4px) -10% 0); }
   to { clip-path: inset(-10% calc(var(--type-end) - 4px) -10% 0); }
@@ -159,4 +162,6 @@
 .zoom-word.typing { position: absolute; }
 :is(.zoom-word, .wordmark).typing::after { width: clamp(3px, .5vw, 7px); }
 /* The gold name keeps its flowing colour while it types */
-.footer .wordmark.typing { animation: type-in var(--type-time) steps(var(--type-steps), end) both, gold-flow 8s linear infinite alternate; }
+.footer .wordmark.typing { animation: type-in var(--type-time) steps(var(--type-steps), end) var(--type-delay, 0s) both, gold-flow 8s linear infinite alternate; }
+.made-by-name.typing { display: inline-block; }
+:is([data-lines] .line > span).typing::after { width: clamp(3px, .45vw, 6px); }

@@ -86,7 +86,7 @@ export function Footer() {
       <ChristmasCredit />
       <p className="made-by">
         Website by
-        <img src="/images/site/gloma.webp" alt="GLOMA International" width="440" height="353" loading="lazy" />
+        <span className="made-by-name">GLOMA International</span>
       </p>
       <p className="wordmark" aria-hidden="true">BAY &amp; BLOOR</p>
     </footer>

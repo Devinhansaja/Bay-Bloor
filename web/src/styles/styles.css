@@ -300,7 +300,8 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .footer p { line-height: 1.8; margin-block: 16px; }
 .footer h4 + p { margin-top: 0; }
 .footer .made-by { display: flex; align-items: center; justify-content: center; gap: 12px; margin-block: 34px 0; padding-top: 22px; border-top: 1px solid rgb(255 255 255 / .08); color: #a39d95; font-size: 12px; letter-spacing: .04em; }
-.footer .made-by img { width: 86px; height: auto; padding: 6px 10px; border-radius: 8px; background: #fff; }
+.footer .made-by { gap: 8px; }
+.made-by-name { color: #e0bd6a; font: 500 15px / 1.2 var(--serif); letter-spacing: .06em; white-space: nowrap; }
 .social { display: flex; gap: 14px; font-size: 16px; color: var(--white); }
 .compact { background: var(--white); border-radius: 6px; padding-right: 6px; }
 .compact button { color: var(--ink); padding-inline: 10px; }

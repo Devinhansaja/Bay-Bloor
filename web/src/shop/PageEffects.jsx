@@ -69,32 +69,44 @@ export function Lines({ of }) {
   return of.map((line, i) => <Fragment key={i}>{i > 0 && <br />}{line}</Fragment>);
 }
 
-/**
- * The headings in a section appear letter by letter, as if typed, with a blinking cursor.
- * Only the heading's style changes, so the words React wrote are left alone.
- */
-const TYPED = "h2:not([data-lines]), .eyebrow, .zoom-word, .wordmark";
+const TYPED = "h2:not([data-lines]), .eyebrow, .zoom-word, .wordmark, .made-by-name";
 const BIG = ".zoom-word, .wordmark"; // the store's name in large letters: typed more slowly
 
+/** Types one line of words after `delay` ms. Returns how long the typing takes. */
+function typeOne(el, { delay = 0, perChar = 55, most = 1700, last = true } = {}) {
+  const chars = el.textContent.trim().length;
+  const range = document.createRange();
+  range.selectNodeContents(el);
+  const text = range.getBoundingClientRect();
+  const box = el.getBoundingClientRect();
+  if (!chars || !text.width) return 0;
+  const time = Math.min(chars * perChar, most);
+  el.style.setProperty("--type-start", `${Math.max(0, box.right - text.left)}px`);
+  el.style.setProperty("--type-end", `${Math.max(0, box.right - text.right)}px`);
+  el.style.setProperty("--caret-start", `${text.left - box.left}px`);
+  el.style.setProperty("--caret-end", `${text.right - box.left}px`);
+  el.style.setProperty("--type-steps", Math.min(chars, 60));
+  el.style.setProperty("--type-time", `${time}ms`);
+  el.style.setProperty("--type-delay", `${delay}ms`);
+  el.classList.add("typing");
+  // The cursor moves on to the next line, and blinks a little after the last line, then goes.
+  setTimeout(() => el.classList.remove("typing"), delay + time + (last ? 1400 : 0));
+  return time;
+}
+
+/**
+ * The headings in a section appear letter by letter, as if typed, with a blinking cursor.
+ * Headings set in lines are typed one line after another. Only styles change, so the words React wrote are left alone.
+ */
 function typeIn(section) {
   const found = [...(section.matches(TYPED) ? [section] : []), ...section.querySelectorAll(TYPED)];
   for (const el of found) {
-    const chars = el.textContent.trim().length;
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const text = range.getBoundingClientRect();
-    const box = el.getBoundingClientRect();
-    if (!chars || !text.width) continue;
-    el.style.setProperty("--type-start", `${Math.max(0, box.right - text.left)}px`);
-    el.style.setProperty("--type-end", `${Math.max(0, box.right - text.right)}px`);
-    el.style.setProperty("--caret-start", `${text.left - box.left}px`);
-    el.style.setProperty("--caret-end", `${text.right - box.left}px`);
-    const time = el.matches(BIG) ? Math.min(chars * 150, 2600) : Math.min(chars * 55, 1700);
-    el.style.setProperty("--type-steps", Math.min(chars, 60));
-    el.style.setProperty("--type-time", `${time}ms`);
-    el.classList.add("typing");
-    // The cursor blinks a little after the words are typed, then goes.
-    setTimeout(() => el.classList.remove("typing"), time + 1400);
+    typeOne(el, el.matches(BIG) ? { perChar: 150, most: 2600 } : {});
+  }
+  for (const heading of section.querySelectorAll("h2[data-lines]")) {
+    const lines = [...heading.querySelectorAll(".line > span")];
+    let delay = 0;
+    lines.forEach((line, i) => { delay += typeOne(line, { delay, perChar: 110, most: 1600, last: i === lines.length - 1 }); });
   }
 }
 
