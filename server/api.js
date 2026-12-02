@@ -81,7 +81,8 @@ async function adminData(req) {
   const orders = await db.all("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500");
   const products = await db.all("SELECT * FROM products ORDER BY sort, id");
   const promos = await allPromos();
-  const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(total), 0) AS revenue,
+  // A pay-later order saved before the delivery fee was set has no total yet: its items still count.
+  const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(COALESCE(total, subtotal)), 0) AS revenue,
     COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders
     WHERE payment = 'paid' AND (live = ? OR method <> 'card')`, LIVE ? 1 : 0);
   return {
