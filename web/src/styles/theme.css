@@ -60,11 +60,11 @@
   .drop-nav button, .play span { border-color: var(--line); }
   .product-media, .qv-stage { background: var(--photo); }
   .circles, .search, .marquee { box-shadow: 0 0 0 1px var(--line); }
-  .countdown, .footer { border-top: 1px solid var(--line); background: #0b0908; }
+  .footer { border-top: 1px solid var(--line); background: #0b0908; }
   .garment:is([data-pos="-1"], [data-pos="1"]) { opacity: .32; }
 
   /* These sit on photos or are always dark, so they keep their own colours. */
-  .cat, .footer, .lookbook, .craft-media, .countdown, .product-media, .promo, .dots { --ink: #12100e; --white: #fff; --muted: #5f5a54; }
+  .cat, .footer, .lookbook, .craft-media, .product-media, .promo, .dots { --ink: #12100e; --white: #fff; --muted: #5f5a54; }
   .product-media, .promo { color: var(--ink); }
   .promo .btn, .quick-add, .tag { color: #fff; }
 }
@@ -72,7 +72,7 @@
   .hero-media img, .circles img, .cat img, .promo img, .product-media img, .garment img, .craft-media img,
   .look-card img, .zoom-panel img, .newsletter img, .qv-stage img, .thumbs img, .cart-items img, .look img, .lookbook img, .promo-card img, .empty img { filter: brightness(.82) sepia(.18); }
   .promo { background: #a59b8c; --muted: #37322b; }
-  .countdown, .footer { color: #dcc6a0; --white: #ead6b2; }
+  .footer { color: #dcc6a0; --white: #ead6b2; }
 }
 
 /* Slide numbers stay readable on light and dark photos */

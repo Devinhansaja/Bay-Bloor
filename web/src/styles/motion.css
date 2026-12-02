@@ -30,8 +30,7 @@
 .drop-copy { position: absolute; z-index: 3; left: max(var(--pad), (100% - 1280px) / 2); top: 50%; translate: 0 -50%; pointer-events: none; }
 .drop-copy > * { pointer-events: auto; }
 .drop h2 { font-size: clamp(32px, 4vw, 58px); text-transform: uppercase; }
-.drop h2 em, .countdown h2 em { font-style: italic; color: var(--star); }
-.countdown h2 em { color: #d8b25a; }
+.drop h2 em { font-style: italic; color: var(--star); }
 .drop-copy > p { color: var(--muted); font-size: 14px; margin-block: 16px 26px; }
 .drop-item { margin-bottom: 16px; min-height: 50px; transition: opacity .3s, translate .3s; }
 .drop-item.out { opacity: 0; translate: 0 10px; }
@@ -66,7 +65,7 @@
 
 /* Detail hotspots */
 .craft { display: grid; grid-template-columns: 1fr minmax(0, 460px); align-items: center; gap: clamp(30px, 7vw, 110px); padding-block: 100px 40px; }
-.craft h2, .countdown h2 { font-size: clamp(34px, 4.2vw, 58px); }
+.craft h2 { font-size: clamp(34px, 4.2vw, 58px); }
 .craft h2 { text-transform: uppercase; margin-bottom: 18px; }
 .craft-copy > p:not(.eyebrow) { color: var(--muted); max-width: 420px; }
 .craft ol { margin-block: 26px; max-width: 440px; }
@@ -109,23 +108,8 @@
 .zoom-word { position: absolute; z-index: 2; top: 50%; left: 50%; translate: -50% -50%; font: 500 clamp(64px, 15vw, 260px) / 1 var(--serif); color: rgb(255 255 255 / .72); white-space: nowrap; pointer-events: none; }
 .zoom-caption { position: absolute; z-index: 3; left: 50%; bottom: 9%; translate: -50% 0; background: var(--white); padding: 12px 26px; border-radius: 40px; font: 500 clamp(18px, 2vw, 26px) var(--serif); white-space: nowrap; }
 
-/* Countdown */
-.countdown { background: #12100e; color: var(--white); text-align: center; padding: 90px var(--pad); margin-bottom: 40px; }
-.countdown .eyebrow { color: #a49d94; }
-.timer { display: flex; justify-content: center; align-items: flex-start; gap: clamp(6px, 2vw, 24px); margin-block: 34px 38px; }
-.timer b { display: block; overflow: hidden; min-width: 2ch; font: 700 clamp(40px, 8vw, 104px) / 1.1 var(--sans); font-variant-numeric: tabular-nums; }
-.timer b span { display: block; }
-.timer b span.tick { animation: tick .45s var(--ease); }
-@keyframes tick { from { translate: 0 60%; opacity: .25; } }
-.timer i { font: normal 700 clamp(30px, 6vw, 80px) / 1.3 var(--sans); color: #6c655d; }
-.timer small { font-size: 11px; text-transform: uppercase; letter-spacing: .12em; color: #a49d94; }
-.countdown { scroll-margin-top: 60px; }
-.countdown address { font-style: normal; color: #cfc8be; margin-bottom: 26px; }
-.contact-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
-.countdown .btn { background: var(--white); border-color: var(--white); color: var(--ink); }
-
 /* Footer wordmark */
-.footer { overflow: hidden; }
+.footer { overflow: hidden; scroll-margin-top: 60px; }
 .footer .wordmark { margin: 40px 0 -24px; text-align: center; font: 500 13.2vw / 1.05 var(--serif); letter-spacing: -.01em; white-space: nowrap; background: linear-gradient(110deg, #7d5a1c, #f0d48a 30%, #b98a35 52%, #f6e2a6 72%, #86611f); background-clip: text; -webkit-background-clip: text; color: transparent; }
 
 @media (max-width: 900px) {

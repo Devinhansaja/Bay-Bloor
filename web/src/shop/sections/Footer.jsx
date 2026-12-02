@@ -54,7 +54,7 @@ export function Newsletter() {
 export function Footer() {
   const { cats } = useShop();
   return (
-    <footer className="footer">
+    <footer className="footer" id="contact">
       <div className="wrap footer-grid">
         <div className="footer-brand">
           <Logo />
