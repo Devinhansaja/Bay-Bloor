@@ -233,3 +233,12 @@ dialog[open]::backdrop { animation: fade .3s; }
   .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+
+/* Payment methods (Settings) and paying by hand (Orders) */
+.methods-form .method-box { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
+.prefix-input { display: flex; align-items: stretch; }
+.prefix-input > span { display: grid; place-items: center; padding-inline: 10px; border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; color: var(--muted); font-size: 13px; }
+.prefix-input input { flex: 1; min-width: 0; border-radius: 0 8px 8px 0; }
+.paid-by-hand { margin-bottom: 18px; padding: 14px 16px; border: 1px solid var(--gold); border-radius: 12px; }
+.paid-by-hand h3 { margin-top: 0; }
+.paid-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }

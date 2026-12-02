@@ -5,7 +5,10 @@ const crypto = require("node:crypto");
 const { CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
 const { db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
 const { HttpError, need } = require("./http.js");
-const { createCheckout, handleWebhook, paymentChecklist, paymentsReady, syncSession } = require("./payments.js");
+const {
+  cancelUnpaid, cleanMethods, createCheckout, createManualOrder, handleWebhook, markPaidByHand, methodsFor, paymentChecklist,
+  paymentsReady, syncSession,
+} = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
 const { addCategory, allCategories, cleanCategory, deleteCategory, moveCategory, updateCategory } = require("./categories.js");
 const { addPromo, allPromos, cleanPromo, deletePromo, livePromos, today, updatePromo } = require("./promos.js");
@@ -76,13 +79,18 @@ async function adminData(req) {
   const products = await db.all("SELECT * FROM products ORDER BY sort, id");
   const promos = await allPromos();
   const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(total), 0) AS revenue,
-    COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders WHERE payment = 'paid' AND live = ?`, LIVE ? 1 : 0);
+    COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders
+    WHERE payment = 'paid' AND (live = ? OR method <> 'card')`, LIVE ? 1 : 0);
   return {
     stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: await allCategories(), statuses: STATUSES,
     orders: orders.map((o) => ({ ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : {} })),
     products: products.map(toProduct),
     promos, today: today(),
     settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
+    methods: {
+      etransfer: settings.methods_on?.etransfer === true, paypal: settings.methods_on?.paypal === true, later: settings.methods_on?.later === true,
+      etransferEmail: settings.etransfer_email || "", paypalMe: settings.paypal_me || "", live: methodsFor(settings, req.https),
+    },
     payments: {
       checklist: paymentChecklist(settings, req.https), ready: paymentsReady(settings, req.https),
       mode: STRIPE_KEY ? (LIVE ? "live" : "test") : "off",
@@ -116,11 +124,21 @@ async function admin(req, route) {
     await saveSettings(await readJson(req));
     return reply({ ok: true });
   }
+  if (route === "/methods" && method === "PUT") {
+    const saved = cleanMethods(await readJson(req));
+    await db.transaction(async (t) => {
+      for (const [key, value] of Object.entries(saved)) await setSetting(key, value, t);
+    });
+    return reply({ ok: true });
+  }
   if (route === "/upload" && method === "POST") return reply({ path: await savePhoto(await req.readBody(MAX_BYTES)) });
 
   const order = route.match(/^\/orders\/(BB-[0-9A-F]{10})$/)?.[1];
   if (order && method === "PUT") {
-    const { status } = await readJson(req);
+    const { status, payment } = await readJson(req);
+    // Orders paid outside the shop: the admin says when the money arrived, or that it won't.
+    if (payment === "paid") { await markPaidByHand(order); return reply({ ok: true }); }
+    if (payment === "expired") { await cancelUnpaid(order); return reply({ ok: true }); }
     need(STATUSES.includes(status), "Unknown order status.");
     need(await db.run("UPDATE orders SET status = ? WHERE id = ?", status, order), "Order not found.", 404);
     return reply({ ok: true });
@@ -182,6 +200,13 @@ async function checkout(req) {
   return reply({ url: await createCheckout(await readJson(req), settings, req.header("origin")) });
 }
 
+/** An order paid by e-Transfer, PayPal or later. The admin marks it as paid when the money arrives. */
+async function orderRequest(req) {
+  sameOrigin(req);
+  await limit("checkout", req, 20, 10 * MINUTE);
+  return reply(await createManualOrder(await readJson(req), await getSettings(), req.https));
+}
+
 async function orderState(req) {
   await limit("order", req, 30, 10 * MINUTE);
   const sessionId = req.query.get("session_id") || "";
@@ -211,13 +236,15 @@ async function route(req) {
     return reply({ received: true });
   }
   if (path === "/api/checkout" && method === "POST") return checkout(req);
+  if (path === "/api/order-request" && method === "POST") return orderRequest(req);
   if (path === "/api/order" && method === "GET") return orderState(req);
   if (path === "/api/products" && get) return reply(await shopProducts());
   if (path === "/api/promos" && get) return reply(await livePromos());
   if (path === "/api/categories" && get) return reply(await allCategories());
   if (path === "/api/config" && get) {
     const settings = await getSettings();
-    return reply({ payments: paymentsReady(settings, req.https), shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe" });
+    const methods = methodsFor(settings, req.https);
+    return reply({ payments: methods.card, shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe", methods });
   }
   throw new HttpError(404, "Not found.");
 }

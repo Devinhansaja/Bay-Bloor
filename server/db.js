@@ -8,7 +8,7 @@ let db = null; // stays empty online until a database is connected
 if (DATABASE_READY) db = CLOUD ? require("./database/postgres.js").open(DATABASE_URL) : require("./database/sqlite.js").open(DATA);
 
 // Raise this when the tables change, so the online database is updated too.
-const VERSION = 3;
+const VERSION = 4;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
@@ -23,7 +23,7 @@ const TABLES = [
     session_id TEXT UNIQUE, payment_intent TEXT, live INTEGER NOT NULL DEFAULT 0,
     subtotal INTEGER NOT NULL, shipping INTEGER, tax INTEGER, total INTEGER,
     name TEXT, email TEXT, phone TEXT, address TEXT, note TEXT NOT NULL DEFAULT '', items TEXT NOT NULL,
-    stock_short INTEGER NOT NULL DEFAULT 0
+    stock_short INTEGER NOT NULL DEFAULT 0, method TEXT NOT NULL DEFAULT 'card'
   )`,
   "CREATE INDEX IF NOT EXISTS orders_intent ON orders (payment_intent)",
   "CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL)",
@@ -48,6 +48,8 @@ const ADDED_COLUMNS = [
   ["products", "qty", "INTEGER"],
   ["products", "shipping_cents", "INTEGER"],
   ["orders", "stock_short", "INTEGER NOT NULL DEFAULT 0"],
+  // How the customer pays: card (Stripe), etransfer, paypal or later
+  ["orders", "method", "TEXT NOT NULL DEFAULT 'card'"],
 ];
 
 /* ---------- Settings ---------- */
@@ -90,7 +92,9 @@ async function prepare() {
     // If several copies of the online server start together, they take turns.
     if (CLOUD) await t.one("SELECT pg_advisory_xact_lock(20261201)");
     for (const sql of TABLES) await t.run(sql);
-    if (!CLOUD) {
+    if (CLOUD) {
+      for (const [table, column, type] of ADDED_COLUMNS) await t.run(`ALTER TABLE ${table} ADD COLUMN IF NOT EXISTS ${column} ${type}`);
+    } else {
       for (const [table, column, type] of ADDED_COLUMNS) {
         const columns = await t.all(`PRAGMA table_info(${table})`);
         if (!columns.some((c) => c.name === column)) await t.run(`ALTER TABLE ${table} ADD COLUMN ${column} ${type}`);

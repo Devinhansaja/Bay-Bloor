@@ -8,6 +8,8 @@ const PAYMENT = {
   paid: ["good", "Paid"], pending: ["warn", "Waiting for payment"], failed: ["bad", "Payment failed"],
   expired: ["", "Not completed"], refunded: ["bad", "Refunded"], part_refunded: ["warn", "Partly refunded"],
 };
+const METHOD = { card: "Card (Stripe)", etransfer: "Interac e-Transfer", paypal: "PayPal", later: "Pay later" };
+const WAITING = { etransfer: "Waiting for e-Transfer", paypal: "Waiting for PayPal", later: "To arrange payment" };
 const FILTERS = {
   paid: ["Paid orders", (o) => o.payment === "paid"],
   all: ["All orders", () => true],
@@ -38,7 +40,7 @@ function Items({ order: o }) {
           {o.total !== null && (
             <>
               <Row name="Delivery" amount={o.shipping} />
-              <Row name="Tax" amount={o.tax} />
+              {o.method === "card" && <Row name="Tax" amount={o.tax} />}
               <Row name="Total" amount={o.total} sum />
             </>
           )}
@@ -46,6 +48,35 @@ function Items({ order: o }) {
       </table>
       {o.stock_short === 1 && <p className="error">Not enough stock was left when this order was paid. Check it before you ship.</p>}
       {o.note && <><h3>Customer note</h3><p>{o.note}</p></>}
+    </div>
+  );
+}
+
+/** For e-Transfer, PayPal and pay-later orders: say when the money arrived, or that it won't. */
+function PaidByHand({ order: o, refresh }) {
+  const [saving, setSaving] = useState(false);
+  if (o.method === "card" || o.payment !== "pending") return null;
+
+  async function save(payment, question) {
+    if (!confirm(question)) return;
+    setSaving(true);
+    try {
+      await api("PUT", `/orders/${o.id}`, { payment });
+      toast(payment === "paid" ? "Marked as paid" : "Marked as not paid");
+      await refresh();
+    } catch (err) { toast(err.message); }
+    setSaving(false);
+  }
+
+  const amount = o.total === null ? "the total" : cents(o.total);
+  return (
+    <div className="paid-by-hand">
+      <h3>Payment</h3>
+      <p className="hint">Check your {o.method === "paypal" ? "PayPal account" : o.method === "etransfer" ? "bank" : "records"} for {amount} with order number {o.id}.</p>
+      <div className="paid-buttons">
+        <button className="btn" disabled={saving} onClick={() => save("paid", `Mark ${o.id} as paid? Its items will be taken out of stock.`)}>Mark as Paid</button>
+        <button className="btn light" disabled={saving} onClick={() => save("expired", `Mark ${o.id} as not paid? Use this if the customer won't pay.`)}>Not Paid</button>
+      </div>
     </div>
   );
 }
@@ -67,7 +98,7 @@ function Customer({ order: o }) {
 function OrderCard({ order: o, index, statuses, refresh }) {
   const [saving, setSaving] = useState(null); // the new status while it's being saved
   const [opened, setOpened] = useState(false); // animate only when it's opened by hand
-  const [tone, label] = PAYMENT[o.payment] || ["", o.payment];
+  const [tone, label] = o.payment === "pending" && WAITING[o.method] ? ["warn", WAITING[o.method]] : PAYMENT[o.payment] || ["", o.payment];
 
   async function changeStatus(status) {
     setSaving(status);
@@ -82,7 +113,7 @@ function OrderCard({ order: o, index, statuses, refresh }) {
   return (
     <details className={cx("order", opened && "opened")} style={inOrder(index)}>
       <summary onClick={() => setOpened(true)}>
-        <span><b>{o.id}</b><small>{dateText(o.created_at)}</small></span>
+        <span><b>{o.id}</b><small>{dateText(o.created_at)} · {METHOD[o.method] || o.method}</small></span>
         <span>{o.name || "No customer details yet"}<small>{o.email}</small></span>
         <b>{cents(o.total ?? o.subtotal)}</b>
         <span className={cx("pill", tone)}>{label}{!o.live && " (test)"}</span>
@@ -91,12 +122,16 @@ function OrderCard({ order: o, index, statuses, refresh }) {
       <div className="order-body">
         <Items order={o} />
         <div>
+          <PaidByHand order={o} refresh={refresh} />
           <Customer order={o} />
           <h3>Order status</h3>
           <select aria-label="Order status" value={saving ?? o.status} disabled={saving !== null} onChange={(e) => changeStatus(e.target.value)}>
             {statuses.map((status) => <option key={status}>{status}</option>)}
           </select>
-          <p className="hint">Changing the status doesn't email the customer or refund them. Make refunds in your Stripe Dashboard.</p>
+          <p className="hint">
+            Changing the status doesn't email the customer or refund them.
+            {o.method === "card" ? " Make refunds in your Stripe Dashboard." : " Send any refund the same way the customer paid."}
+          </p>
         </div>
       </div>
     </details>

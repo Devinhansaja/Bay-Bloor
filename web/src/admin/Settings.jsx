@@ -47,6 +47,62 @@ function SettingsForm({ settings, refresh }) {
   );
 }
 
+/** e-Transfer, PayPal and pay later: the shop saves the order, and you mark it as paid when the money arrives. */
+function MethodsForm({ methods, shippingSet, refresh }) {
+  const [values, setValues] = useState(() => ({ ...methods }));
+  const [saving, setSaving] = useState(false);
+  const check = (name) => ({ type: "checkbox", checked: values[name], onChange: (e) => setValues({ ...values, [name]: e.target.checked }) });
+  const text = (name) => ({ value: values[name], onChange: (e) => setValues({ ...values, [name]: e.target.value }) });
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await api("PUT", "/methods", values);
+      await refresh();
+      toast("Payment methods saved");
+    } catch (err) { toast(err.message); }
+    setSaving(false);
+  }
+
+  const showing = [
+    methods.live.card && "Card, Apple Pay and Google Pay", methods.live.etransfer && "Interac e-Transfer",
+    methods.live.paypal && "PayPal", methods.live.later && "Pay later",
+  ].filter(Boolean);
+
+  return (
+    <form className="card form methods-form" style={inOrder(9)} onSubmit={onSubmit}>
+      <h2>Other payment methods</h2>
+      <p className="hint">
+        Customers place the order in the shop and pay you directly. Each order shows in Orders as “Waiting for payment”.
+        Press “Mark as paid” when the money arrives. Card, Apple Pay and Google Pay come from the Stripe checklist above.
+      </p>
+      <div className="method-box">
+        <label className="check"><input {...check("etransfer")} /> <b>Interac e-Transfer</b></label>
+        <label>Email address that receives e-Transfers
+          <input type="email" maxLength="200" placeholder="payments@example.com" required={values.etransfer} {...text("etransferEmail")} />
+        </label>
+      </div>
+      <div className="method-box">
+        <label className="check"><input {...check("paypal")} /> <b>PayPal</b></label>
+        <label>PayPal.Me name
+          <span className="prefix-input"><span>paypal.me/</span>
+            <input maxLength="60" placeholder="yourname" required={values.paypal} {...text("paypalMe")} /></span>
+        </label>
+      </div>
+      <div className="method-box">
+        <label className="check"><input {...check("later")} /> <b>Pay later</b></label>
+        <p className="hint">The customer places the order and you contact them to arrange payment.</p>
+      </div>
+      {!shippingSet && (values.etransfer || values.paypal) && (
+        <p className="error">Save the delivery fee above first. e-Transfer and PayPal need the full total, so they stay hidden until then.</p>
+      )}
+      <p className="hint">In the shop now: <b>{showing.length ? showing.join(", ") : "none, so customers order by email"}</b></p>
+      <button className="btn" disabled={saving}>Save Payment Methods</button>
+    </form>
+  );
+}
+
 export default function Settings({ data, refresh }) {
   const { settings, payments } = data;
   return (
@@ -62,6 +118,7 @@ export default function Settings({ data, refresh }) {
       </div>
       {/* The form starts again only when the saved settings change, so unsaved edits are kept */}
       <SettingsForm key={JSON.stringify(settings)} settings={settings} refresh={refresh} />
+      <MethodsForm key={JSON.stringify(data.methods)} methods={data.methods} shippingSet={settings.shipping !== null} refresh={refresh} />
     </>
   );
 }

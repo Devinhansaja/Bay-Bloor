@@ -128,19 +128,118 @@ async function recordPayment(order, s) {
     Date.now(), typeof s.payment_intent === "string" ? s.payment_intent : null, s.total_details?.amount_shipping ?? 0,
     s.total_details?.amount_tax ?? 0, s.amount_total, ship.name || who.name || "", who.email || "", who.phone || "",
     JSON.stringify(ship.address || who.address || {}), order.id);
-    if (!changed) return;
-
-    // Always in the same order, so two payments can't block each other.
-    const items = JSON.parse(order.items).sort((a, b) => (a.id < b.id ? -1 : 1));
-    for (const item of items) {
-      // The subtraction also locks this product until the payment is saved.
-      const left = await t.one("UPDATE products SET qty = qty - ? WHERE id = ? AND qty IS NOT NULL RETURNING qty", item.qty, item.id);
-      if (left && left.qty < 0) {
-        await t.run("UPDATE products SET qty = 0 WHERE id = ?", item.id);
-        await t.run("UPDATE orders SET stock_short = 1 WHERE id = ?", order.id);
-      }
-    }
+    if (changed) await takeStock(t, order);
   });
+}
+
+/** Takes a paid order's items out of stock. Call it inside the transaction that marks the order as paid. */
+async function takeStock(t, order) {
+  // Always in the same order, so two payments can't block each other.
+  const items = JSON.parse(order.items).sort((a, b) => (a.id < b.id ? -1 : 1));
+  for (const item of items) {
+    // The subtraction also locks this product until the payment is saved.
+    const left = await t.one("UPDATE products SET qty = qty - ? WHERE id = ? AND qty IS NOT NULL RETURNING qty", item.qty, item.id);
+    if (left && left.qty < 0) {
+      await t.run("UPDATE products SET qty = 0 WHERE id = ?", item.id);
+      await t.run("UPDATE orders SET stock_short = 1 WHERE id = ?", order.id);
+    }
+  }
+}
+
+/* ---------- Other ways to pay: the shop saves the order, and the admin marks it as paid by hand ---------- */
+const MANUAL = ["etransfer", "paypal", "later"];
+const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
+const PAYPAL_RE = /^[A-Za-z0-9]{1,20}$/;
+const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
+
+/** The ways a customer can pay right now, with the details they need. */
+function methodsFor(settings, https) {
+  const on = settings.methods_on || {};
+  const priced = Number.isInteger(settings.shipping_cents); // the total must be known before someone sends money
+  return {
+    card: paymentsReady(settings, https),
+    etransfer: on.etransfer && priced && EMAIL_RE.test(settings.etransfer_email || "") ? settings.etransfer_email : null,
+    paypal: on.paypal && priced && PAYPAL_RE.test(settings.paypal_me || "") ? settings.paypal_me : null,
+    later: on.later === true,
+  };
+}
+
+/** Checks the payment method settings from the admin panel. Returns what to save. */
+function cleanMethods(b) {
+  const text = (v) => (typeof v === "string" ? v.trim() : "");
+  const etransfer = text(b.etransferEmail).toLowerCase();
+  const paypal = text(b.paypalMe).replace(/^(https?:\/\/)?(www\.)?paypal\.me\//i, "").replace(/\/+$/, "");
+  const on = { etransfer: b.etransfer === true, paypal: b.paypal === true, later: b.later === true };
+  need(!etransfer || EMAIL_RE.test(etransfer), "Enter a valid e-Transfer email address.");
+  need(!on.etransfer || etransfer, "Enter the email address that receives e-Transfers.");
+  need(!paypal || PAYPAL_RE.test(paypal), "Enter only the PayPal.Me name: letters and numbers, up to 20.");
+  need(!on.paypal || paypal, "Enter your PayPal.Me name.");
+  return { etransfer_email: etransfer, paypal_me: paypal, methods_on: on };
+}
+
+/** Checks the name, contact details and Canadian delivery address a customer typed. */
+function cleanCustomer(b) {
+  const text = (v, max) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
+  const a = b && typeof b.address === "object" && b.address ? b.address : {};
+  const postal = text(a.postal_code, 7).toUpperCase().replace(" ", "");
+  const c = {
+    name: text(b?.name, 100), email: text(b?.email, 200).toLowerCase(), phone: text(b?.phone, 30),
+    address: {
+      line1: text(a.line1, 120), line2: text(a.line2, 120), city: text(a.city, 80),
+      state: text(a.state, 2).toUpperCase(), postal_code: `${postal.slice(0, 3)} ${postal.slice(3)}`, country: "CA",
+    },
+  };
+  need(c.name.length >= 2, "Please enter your name.");
+  need(EMAIL_RE.test(c.email), "Please enter a valid email address.");
+  need(/^[+(\d][\d\s().-]{6,28}$/.test(c.phone), "Please enter a valid phone number.");
+  need(c.address.line1.length >= 3 && c.address.city.length >= 2, "Please enter your delivery address.");
+  need(PROVINCES.includes(c.address.state), "Please choose your province.");
+  need(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(postal), "Please enter a valid postal code, such as M5X 1C7.");
+  return c;
+}
+
+/** Saves an order that is paid outside the shop. Returns what the customer needs to pay it. */
+async function createManualOrder(body, settings, https) {
+  const method = body.method;
+  need(MANUAL.includes(method), "Please choose how you'd like to pay.");
+  const methods = methodsFor(settings, https);
+  need(methods[method], "This payment method isn't available right now. Please choose another.", 409);
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+  const customer = cleanCustomer(body.customer);
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
+  // "Pay later" may be on before the store's delivery fee is saved. Then the total is confirmed with the customer.
+  const delivery = Number.isInteger(settings.shipping_cents) ? shipping : null;
+  const total = delivery === null ? null : subtotal + delivery;
+
+  const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+  await db.run(`INSERT INTO orders (id, created_at, subtotal, shipping, tax, total, note, items, live, method, name, email, phone, address)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
+  id, Date.now(), subtotal, delivery, total === null ? null : 0, total, note, JSON.stringify(items), method,
+  customer.name, customer.email, customer.phone, JSON.stringify(customer.address));
+  return {
+    id, method, subtotal, shipping: delivery, total,
+    etransfer: method === "etransfer" ? methods.etransfer : null, paypal: method === "paypal" ? methods.paypal : null,
+  };
+}
+
+/** The admin received the money for an order paid outside the shop. */
+async function markPaidByHand(id) {
+  const order = await db.one("SELECT * FROM orders WHERE id = ?", id);
+  need(order, "Order not found.", 404);
+  need(order.method !== "card", "Card orders are marked as paid by Stripe.", 409);
+  need(order.payment === "pending", "This order isn't waiting for payment.", 409);
+  await db.transaction(async (t) => {
+    const changed = await t.run("UPDATE orders SET payment = 'paid', paid_at = ? WHERE id = ? AND payment = 'pending'", Date.now(), id);
+    if (changed) await takeStock(t, order);
+  });
+}
+
+/** The customer won't pay an order paid outside the shop. Nothing was taken out of stock for it. */
+async function cancelUnpaid(id) {
+  const order = await db.one("SELECT method, payment FROM orders WHERE id = ?", id);
+  need(order, "Order not found.", 404);
+  need(order.method !== "card" && order.payment === "pending", "Only unpaid e-Transfer, PayPal or pay-later orders can be closed here.", 409);
+  await db.run("UPDATE orders SET payment = 'expired' WHERE id = ? AND payment = 'pending'", id);
 }
 
 /** Asks Stripe for the real state of a checkout and records it. Safe to call many times. */
@@ -188,4 +287,7 @@ async function handleWebhook(raw, signature) {
   }
 }
 
-module.exports = { paymentChecklist, paymentsReady, createCheckout, syncSession, handleWebhook };
+module.exports = {
+  paymentChecklist, paymentsReady, createCheckout, syncSession, handleWebhook,
+  methodsFor, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
+};
