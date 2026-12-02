@@ -76,12 +76,6 @@
 .craft li button.active i { background: var(--ink); border-color: var(--ink); color: var(--white); }
 .craft-media { position: relative; border-radius: 14px; overflow: hidden; aspect-ratio: 2 / 3; }
 .craft-media img { width: 100%; height: 100%; object-fit: cover; }
-.pin { position: absolute; z-index: 2; width: 24px; height: 24px; margin: -12px; border-radius: 50%; background: rgb(255 255 255 / .85); box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
-.pin::before { content: ""; position: absolute; inset: 8px; border-radius: 50%; background: var(--ink); }
-.pin::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--white); animation: ping 1.8s ease-out infinite; }
-@keyframes ping { to { scale: 2.4; opacity: 0; } }
-.pin.active { background: var(--ink); }
-.pin.active::before { background: var(--white); }
 .craft-tip { position: absolute; z-index: 3; left: 16px; right: 16px; bottom: 16px; background: rgb(18 16 14 / .9); color: var(--white); border-radius: 10px; padding: 14px 18px; font-size: 13px; }
 .craft-tip strong { display: block; font-size: 15px; margin-bottom: 2px; }
 .craft-tip.pop { animation: lift .5s var(--ease); }

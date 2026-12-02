@@ -1,6 +1,6 @@
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { ChristmasCredit } from "../christmas/ChristmasSection.jsx";
+import { ChristmasCredit } from "../christmas/Credit.jsx";
 import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
 import { Lines, Reveal } from "../PageEffects.jsx";
 import { FilterLink } from "../ShopContext.jsx";

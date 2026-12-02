@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { ToastHost } from "../shared/toast.jsx";
-import { ChristmasSection } from "./christmas/ChristmasSection.jsx";
 import { ChristmasEffects } from "./christmas/Effects.jsx";
 import { Categories, Circles, Promos, Ticker } from "./sections/Collections.jsx";
 import Contact from "./sections/Contact.jsx";
@@ -34,7 +33,6 @@ export default function App() {
         <TopBanner />
         <Circles />
         <Ticker />
-        <ChristmasSection />
         <Offers />
         <Showcase />
         <Categories />
