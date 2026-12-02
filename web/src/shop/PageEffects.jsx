@@ -73,8 +73,12 @@ export function Lines({ of }) {
  * The headings in a section appear letter by letter, as if typed, with a blinking cursor.
  * Only the heading's style changes, so the words React wrote are left alone.
  */
+const TYPED = "h2:not([data-lines]), .eyebrow, .zoom-word, .wordmark";
+const BIG = ".zoom-word, .wordmark"; // the store's name in large letters: typed more slowly
+
 function typeIn(section) {
-  for (const el of section.querySelectorAll("h2:not([data-lines]), .eyebrow")) {
+  const found = [...(section.matches(TYPED) ? [section] : []), ...section.querySelectorAll(TYPED)];
+  for (const el of found) {
     const chars = el.textContent.trim().length;
     const range = document.createRange();
     range.selectNodeContents(el);
@@ -85,11 +89,12 @@ function typeIn(section) {
     el.style.setProperty("--type-end", `${Math.max(0, box.right - text.right)}px`);
     el.style.setProperty("--caret-start", `${text.left - box.left}px`);
     el.style.setProperty("--caret-end", `${text.right - box.left}px`);
+    const time = el.matches(BIG) ? Math.min(chars * 150, 2600) : Math.min(chars * 55, 1700);
     el.style.setProperty("--type-steps", Math.min(chars, 60));
-    el.style.setProperty("--type-time", `${Math.min(chars * 55, 1700)}ms`);
+    el.style.setProperty("--type-time", `${time}ms`);
     el.classList.add("typing");
     // The cursor blinks a little after the words are typed, then goes.
-    setTimeout(() => el.classList.remove("typing"), Math.min(chars * 55, 1700) + 1400);
+    setTimeout(() => el.classList.remove("typing"), time + 1400);
   }
 }
 

@@ -155,3 +155,8 @@
 @keyframes caret-move { from { translate: var(--caret-start) 0; } to { translate: var(--caret-end) 0; } }
 @keyframes caret-blink { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .typing, .typing::after { animation: none; } .typing::after { display: none; } }
+/* The big name types with a thicker cursor. The zoom words are already placed absolutely, so they keep their place. */
+.zoom-word.typing { position: absolute; }
+:is(.zoom-word, .wordmark).typing::after { width: clamp(3px, .5vw, 7px); }
+/* The gold name keeps its flowing colour while it types */
+.footer .wordmark.typing { animation: type-in var(--type-time) steps(var(--type-steps), end) both, gold-flow 8s linear infinite alternate; }
