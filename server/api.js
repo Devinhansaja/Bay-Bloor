@@ -6,7 +6,7 @@ const { CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
 const { db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const {
-  cancelUnpaid, cleanMethods, createCheckout, createManualOrder, handleWebhook, markPaidByHand, methodsFor, paymentChecklist,
+  cancelUnpaid, cleanMethods, methodSwitches, createCheckout, createManualOrder, handleWebhook, markPaidByHand, methodsFor, paymentChecklist,
   paymentsReady, syncSession,
 } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
@@ -88,7 +88,7 @@ async function adminData(req) {
     promos, today: today(),
     settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
     methods: {
-      etransfer: settings.methods_on?.etransfer === true, paypal: settings.methods_on?.paypal === true, later: settings.methods_on?.later === true,
+      etransfer: methodSwitches(settings).etransfer === true, paypal: methodSwitches(settings).paypal === true, later: methodSwitches(settings).later === true,
       etransferEmail: settings.etransfer_email || "", paypalMe: settings.paypal_me || "", live: methodsFor(settings, req.https),
     },
     payments: {

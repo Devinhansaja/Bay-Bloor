@@ -1,0 +1,178 @@
+import { useEffect, useRef, useState } from "react";
+import Dialog from "../../shared/Dialog.jsx";
+import { cx, money } from "../../shared/format.js";
+import Icon from "../../shared/Icon.jsx";
+import { toast } from "../../shared/toast.jsx";
+import { EMAIL, NO_SIZE, PHONE, PHONE_LINK, deliveryCost, photoOf, photoUrl } from "../catalogue.js";
+import { useShop } from "../ShopContext.jsx";
+import { DETAILS_KEY, DetailsForm, METHODS, Placed, loadDetails } from "./checkout-parts.jsx";
+import "../../styles/checkout.css";
+
+/** The order table: each item, then subtotal, delivery and total. */
+function OrderTable({ cart, byId, subtotal, delivery }) {
+  return (
+    <table className="co-table">
+      <thead><tr><th>Product</th><th>Subtotal</th></tr></thead>
+      <tbody>
+        {cart.map((line) => {
+          const p = byId.get(line.id);
+          return (
+            <tr key={`${line.id}|${line.size}|${line.colour}`}>
+              <td>
+                <span className="co-item">
+                  <img src={photoUrl(photoOf(p))} alt="" />
+                  <span>{p.name} <b>× {line.qty}</b><small>Size: {line.size}{line.colour && ` · ${line.colour}`}</small></span>
+                </span>
+              </td>
+              <td>{money(p.price * line.qty)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+      <tfoot>
+        <tr><th>Subtotal</th><td>{money(subtotal)}</td></tr>
+        <tr><th>Delivery within Canada</th><td>{delivery === null ? "We'll confirm it" : delivery === 0 ? "Free" : money(delivery)}</td></tr>
+        <tr className="co-total"><th>Total</th><td>{delivery === null ? `${money(subtotal)} + delivery` : money(subtotal + delivery)}</td></tr>
+      </tfoot>
+    </table>
+  );
+}
+
+/** The checkout page: billing details, the order, the ways to pay and Place Order, all on one page. */
+export default function CheckoutPage({ open, onClose, onBackToBag }) {
+  const { cart, byId, subtotal, config, clearCart } = useShop();
+  const [note, setNote] = useState("");
+  const [method, setMethod] = useState("");
+  const [details, setDetails] = useState(loadDetails);
+  const [agreed, setAgreed] = useState(false);
+  const [placed, setPlaced] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const noteBox = useRef(null);
+  const delivery = deliveryCost(cart, byId, config.shipping);
+  const needsNote = cart.some((line) => line.size === NO_SIZE);
+  const methods = METHODS.filter(([id]) => config.methods?.[id]);
+  const chosen = methods.some(([id]) => id === method) ? method : methods[0]?.[0] || "";
+  const card = chosen === "card";
+
+  // A finished order isn't shown again the next time checkout opens.
+  useEffect(() => { if (!open) { setPlaced(null); setAgreed(false); } }, [open]);
+  // Nothing left to buy: back to the shop.
+  useEffect(() => { if (open && !placed && !cart.length) onClose(); }, [open, placed, cart.length, onClose]);
+  // Coming back with the browser's Back button from Stripe: make the button usable again.
+  useEffect(() => {
+    const onShow = (e) => { if (e.persisted) setLoading(false); };
+    addEventListener("pageshow", onShow);
+    return () => removeEventListener("pageshow", onShow);
+  }, []);
+
+  async function send(url, body) {
+    const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await r.json();
+    if (!r.ok) throw new Error(data.error);
+    return data;
+  }
+
+  async function placeOrder(e) {
+    e.preventDefault();
+    if (needsNote && note.trim().length < 2) {
+      toast("Please add your preferred size and colour");
+      noteBox.current.focus();
+      return;
+    }
+    setLoading(true);
+    try {
+      if (card) {
+        const data = await send("/api/checkout", { items: cart, note: note.trim() });
+        location.href = data.url; // Stripe's secure payment page
+        return;
+      }
+      const { line1, line2, city, state, postal_code, ...person } = details;
+      const order = await send("/api/order-request", {
+        items: cart, note: note.trim(), method: chosen, customer: { ...person, address: { line1, line2, city, state, postal_code } },
+      });
+      try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
+      clearCart();
+      setNote("");
+      setPlaced(order);
+      document.querySelector(".checkout-page .co-scroll")?.scrollTo(0, 0);
+    } catch (err) {
+      const offline = err instanceof TypeError || err instanceof SyntaxError;
+      toast(offline ? "Connection problem. Nothing was ordered or charged. Please try again." : err.message);
+    }
+    setLoading(false);
+  }
+
+  return (
+    <Dialog open={open} onClose={onClose} closeOutside={false} className="checkout-page" aria-labelledby="coTitle">
+      <div className="co-scroll">
+        <header className="co-head">
+          {!placed && (
+            <button type="button" className="co-back" onClick={onBackToBag}><Icon name="arrow" /> Back to bag</button>
+          )}
+          <h1 id="coTitle">{placed ? "Order Placed" : "Checkout"}</h1>
+          <button type="button" className="icon-btn" aria-label="Close checkout" onClick={onClose}><Icon name="close" /></button>
+        </header>
+
+        {placed ? (
+          <div className="co-done"><Placed order={placed} tax={config.tax} onClose={onClose} /></div>
+        ) : (
+          <form className="co-grid" onSubmit={placeOrder}>
+            <section className="co-billing" aria-labelledby="billingTitle">
+              <h2 id="billingTitle">Billing &amp; delivery details</h2>
+              {card
+                ? <p className="co-hint">You'll enter your name and delivery address on Stripe's secure page after you place the order.</p>
+                : <DetailsForm details={details} setDetails={setDetails} />}
+              <label className="pay-field wide co-note">
+                {needsNote ? "Preferred size and colour *" : "Order notes (optional)"}
+                <textarea ref={noteBox} rows="3" maxLength="500" required={needsNote} minLength={needsNote ? 2 : undefined}
+                  placeholder={needsNote ? "For example: size M, navy" : "Notes about your order, for example special notes for delivery"}
+                  value={note} onChange={(e) => setNote(e.target.value)} />
+              </label>
+            </section>
+
+            <section className="co-order" aria-labelledby="orderTitle">
+              <h2 id="orderTitle">Your order</h2>
+              <OrderTable cart={cart} byId={byId} subtotal={subtotal} delivery={delivery} />
+
+              <fieldset className="co-methods">
+                <legend>Payment method</legend>
+                {methods.length === 0 && (
+                  <p className="pay-none">
+                    Online ordering is being set up. To order now, call <a href={PHONE_LINK}>{PHONE}</a> or
+                    email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+                  </p>
+                )}
+                {methods.map(([id, name, line, more]) => (
+                  <div key={id} className={cx("co-method", chosen === id && "on")}>
+                    <label>
+                      <input type="radio" name="method" value={id} checked={chosen === id} onChange={() => setMethod(id)} />
+                      <span className={`pay-icon pay-${id}`} aria-hidden="true" />
+                      <span><b>{name}</b><small>{line}</small></span>
+                    </label>
+                    {chosen === id && <p className="co-method-more">{more}</p>}
+                  </div>
+                ))}
+              </fieldset>
+
+              {methods.length > 0 && (
+                <>
+                  <p className="co-privacy">
+                    Your details are used to process your order and to contact you about it. They are never sold or shared for marketing.
+                  </p>
+                  <label className="co-agree">
+                    <input type="checkbox" required checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+                    I confirm my order and details are correct, and agree to be contacted about this order. *
+                  </label>
+                </>
+              )}
+              <button className={cx("btn co-place", loading && "loading")} disabled={loading || !chosen}>
+                <span>{card ? "Place Order & Pay" : "Place Order"}</span> <Icon name="arrow" />
+              </button>
+              {chosen && <p className="co-hint">{card ? "You'll pay on Stripe's secure page next." : "Nothing is charged now."}</p>}
+            </section>
+          </form>
+        )}
+      </div>
+    </Dialog>
+  );
+}

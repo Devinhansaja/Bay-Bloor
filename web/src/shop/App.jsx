@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ToastHost } from "../shared/toast.jsx";
 import { ChristmasEffects } from "./christmas/Effects.jsx";
 import { Categories, Circles, Promos, Ticker } from "./sections/Collections.jsx";
@@ -13,12 +13,15 @@ import Showcase from "./sections/Showcase.jsx";
 import TopBanner from "./sections/TopBanner.jsx";
 import Zoom from "./sections/Zoom.jsx";
 import CartDrawer from "./windows/CartDrawer.jsx";
+import CheckoutPage from "./windows/CheckoutPage.jsx";
 import QuickView from "./windows/QuickView.jsx";
 import ThanksDialog from "./windows/ThanksDialog.jsx";
 import { Cursor, Intro } from "./PageEffects.jsx";
 
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
+  const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
 
   // The page is drawn after it opens, so go to a link such as /#contact now.
   useEffect(() => {
@@ -48,7 +51,8 @@ export default function App() {
       <ChristmasEffects />
 
       <QuickView />
-      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} />
+      <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
+      <CheckoutPage open={checkoutOpen} onClose={closeCheckout} onBackToBag={() => { setCheckoutOpen(false); setCartOpen(true); }} />
       <ThanksDialog />
       <PromoPopup />
       <ToastHost />

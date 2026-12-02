@@ -153,8 +153,11 @@ const PAYPAL_RE = /^[A-Za-z0-9]{1,20}$/;
 const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 
 /** The ways a customer can pay right now, with the details they need. */
+/** Which ways to pay are switched on. Until the admin saves a choice, "Pay later" is on so customers can always order. */
+const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: true };
+
 function methodsFor(settings, https) {
-  const on = settings.methods_on || {};
+  const on = methodSwitches(settings);
   const priced = Number.isInteger(settings.shipping_cents); // the total must be known before someone sends money
   return {
     card: paymentsReady(settings, https),
@@ -289,5 +292,5 @@ async function handleWebhook(raw, signature) {
 
 module.exports = {
   paymentChecklist, paymentsReady, createCheckout, syncSession, handleWebhook,
-  methodsFor, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
+  methodsFor, methodSwitches, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
 };
