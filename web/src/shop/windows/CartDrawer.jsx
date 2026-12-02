@@ -3,7 +3,7 @@ import Dialog from "../../shared/Dialog.jsx";
 import { cx, money } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { NO_SIZE, deliveryCost, emailOrder, photoOf, photoUrl } from "../catalogue.js";
+import { EMAIL, NO_SIZE, PHONE, PHONE_LINK, deliveryCost, photoOf, photoUrl } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
 import "../../styles/checkout.css";
 
@@ -152,20 +152,6 @@ export default function CartDrawer({ open, onClose }) {
     return () => removeEventListener("pageshow", onShow);
   }, []);
 
-  function toCheckout() {
-    const text = note.trim();
-    if (needsNote && text.length < 2) {
-      toast("Please add your preferred size and colour");
-      noteBox.current.focus();
-      return;
-    }
-    if (!methods.length) {
-      emailOrder(cart, byId, subtotal, text);
-      toast("Opening your email app. Press send there to place your request.");
-      return;
-    }
-    setStep("pay");
-  }
 
   async function send(url, body) {
     const r = await fetch(url, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
@@ -176,6 +162,11 @@ export default function CartDrawer({ open, onClose }) {
 
   async function pay(e) {
     e.preventDefault();
+    if (needsNote && note.trim().length < 2) {
+      toast("Please add your preferred size and colour");
+      noteBox.current.focus();
+      return;
+    }
     setLoading(true);
     try {
       if (chosen === "card") {
@@ -218,6 +209,12 @@ export default function CartDrawer({ open, onClose }) {
         <form className="pay-body" id="payForm" onSubmit={pay}>
           <fieldset className="pay-methods">
             <legend>Choose how to pay</legend>
+            {methods.length === 0 && (
+              <p className="pay-none">
+                Online ordering is being set up. To order now, call <a href={PHONE_LINK}>{PHONE}</a> or
+                email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+              </p>
+            )}
             {methods.map(([id, name, text]) => (
               <label key={id} className={cx("pay-method", chosen === id && "on")}>
                 <input type="radio" name="method" value={id} checked={chosen === id} onChange={() => setMethod(id)} />
@@ -226,7 +223,13 @@ export default function CartDrawer({ open, onClose }) {
               </label>
             ))}
           </fieldset>
-          {chosen !== "card" && <DetailsForm details={details} setDetails={setDetails} />}
+          {methods.length > 0 && (
+            <div className="pay-note">
+              <label htmlFor="orderNote">{needsNote ? "Preferred size and colour (required)" : "Order note (optional)"}</label>
+              <textarea ref={noteBox} id="orderNote" rows="2" maxLength="500" required={needsNote} minLength={needsNote ? 2 : undefined} value={note} onChange={(e) => setNote(e.target.value)} />
+            </div>
+          )}
+          {chosen && chosen !== "card" && <DetailsForm details={details} setDetails={setDetails} />}
         </form>
       )}
 
@@ -239,12 +242,6 @@ export default function CartDrawer({ open, onClose }) {
 
       {step !== "done" && (
         <div className="drawer-foot">
-          {step === "bag" && (
-            <div id="noteBox" hidden={!cart.length}>
-              <label htmlFor="orderNote">{needsNote ? "Preferred size and colour (required)" : "Order note (optional)"}</label>
-              <textarea ref={noteBox} id="orderNote" rows="2" maxLength="500" value={note} onChange={(e) => setNote(e.target.value)} />
-            </div>
-          )}
           <p><span>Subtotal</span><strong id="subtotal">{money(subtotal)}</strong></p>
           {cart.length > 0 && delivery !== null && (
             <p><span>Delivery within Canada</span><strong id="delivery">{delivery === 0 ? "Free" : money(delivery)}</strong></p>
@@ -252,8 +249,8 @@ export default function CartDrawer({ open, onClose }) {
           {step === "pay" && total !== null && <p className="pay-total"><span>Total</span><strong>{money(total)}</strong></p>}
 
           {step === "bag" ? (
-            <button key="checkout" type="button" className="btn" id="checkout" disabled={!cart.length} onClick={toCheckout}>
-              <span>{methods.length ? "Checkout" : "Email This Order"}</span> <Icon name="arrow" />
+            <button key="checkout" type="button" className="btn" id="checkout" disabled={!cart.length} onClick={() => setStep("pay")}>
+              <span>Checkout</span> <Icon name="arrow" />
             </button>
           ) : (
             <button key="place" type="submit" className={cx("btn", loading && "loading")} id="placeOrder" form="payForm" disabled={loading || !chosen}>
@@ -261,10 +258,8 @@ export default function CartDrawer({ open, onClose }) {
             </button>
           )}
           <small>
-            {step === "bag" && (methods.length
-              ? "Choose how to pay on the next step."
-              : "Opens your email app with the order filled in. Nothing is charged here.")}
-            {step === "pay" && (chosen === "card"
+            {step === "bag" && "Choose how to pay on the next step."}
+            {step === "pay" && chosen && (chosen === "card"
               ? `${config.tax ? "Tax is calculated on the next page. " : ""}You'll enter your card on Stripe's secure page.`
               : "Nothing is charged now. You'll see how to pay after you place the order.")}
           </small>

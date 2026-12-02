@@ -77,4 +77,4 @@
 
 /* Slide numbers stay readable on light and dark photos */
 .hero .dots { padding: 8px 5px; border-radius: 30px; background: rgb(255 255 255 / .78); }
-#noteBox textarea { background: var(--white); color: var(--ink); }
+.pay-note textarea { background: var(--white); color: var(--ink); }

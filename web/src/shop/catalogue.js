@@ -103,12 +103,3 @@ export function emailPriceQuestion(p) {
   openEmail(`Price enquiry: ${p.name}`,
     `Hello Bay & Bloor Designers,\n\nCould you please tell me the price and available sizes for this item?\n\n${p.name} (item ${itemNumber(p)})\n\nMy size:\nName:\nPhone:\n`);
 }
-
-export function emailOrder(cart, byId, subtotal, note) {
-  const lines = cart.map((line) => {
-    const p = byId.get(line.id);
-    return `${line.qty} x ${p.name} (item ${itemNumber(p)}) | Size: ${line.size}${line.colour ? ` | Colour: ${line.colour}` : ""} | ${money(p.price * line.qty)}`;
-  });
-  openEmail("Order request",
-    `Hello Bay & Bloor Designers,\n\nI would like to order:\n\n${lines.join("\n")}\n\nSubtotal: ${money(subtotal)}\nNote: ${note}\n\nName:\nPhone:\nDelivery address:\n`);
-}
