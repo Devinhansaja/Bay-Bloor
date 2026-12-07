@@ -2,36 +2,43 @@ import { useMemo, useRef } from "react";
 import { cx } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { EMAIL, coloursOf, findProducts, titleFor, hasPrice, photoOf, photoUrl } from "../catalogue.js";
-import { tilt } from "../effects.js";
 import { useOfferFor } from "../promos.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 import Price from "../Price.jsx";
 
 function QuickButton({ product: p, image }) {
   const { addToCart, askPrice, openProduct } = useShop();
-  if (p.inStock === false) return <span className="tag">Sold Out</span>;
-  if (!hasPrice(p)) return <button className="quick-add" onClick={() => askPrice(p)}>Ask for Price</button>;
+  if (p.inStock === false) return <button className="card-add" disabled>Sold Out</button>;
+  if (!hasPrice(p)) return <button className="card-add" onClick={() => askPrice(p)}>Ask for Price</button>;
   if (p.sizes.length > 1 || coloursOf(p).length > 1) {
-    return <button className="quick-add" onClick={() => openProduct(p.id)}>{coloursOf(p).length > 1 ? "Choose Options" : "Choose Size"}</button>;
+    return <button className="card-add" onClick={() => openProduct(p.id)}>{coloursOf(p).length > 1 ? "Choose Options" : "Choose Size"} <Icon name="arrow" /></button>;
   }
-  return <button className="quick-add" onClick={() => addToCart(p, { image: image.current })}>Add to Bag</button>;
+  return <button className="card-add" onClick={() => addToCart(p, { image: image.current })}>Add to Bag <Icon name="arrow" /></button>;
+}
+
+/** The most exact category a product is in, such as Yoga Wear rather than Women. */
+function categoryOf(p, cats) {
+  const found = p.tags.map((t) => cats.catById.get(t)).filter(Boolean);
+  return (found.find((c) => c.parent) || found[0])?.name;
 }
 
 function ProductCard({ product: p, index, offer }) {
-  const { openProduct, wishlist, toggleWish } = useShop();
+  const { openProduct, wishlist, toggleWish, cats } = useShop();
   const image = useRef(null);
   const saved = wishlist.includes(p.id);
+  const category = categoryOf(p, cats);
   return (
     <article className="product" style={{ animationDelay: `${index * 50}ms` }}>
-      <div className="product-media" {...tilt}>
+      <div className="product-media">
         <button className="open" aria-label={`View ${p.name}`} onClick={() => openProduct(p.id)}>
           <img ref={image} src={photoUrl(photoOf(p))} alt={p.name} />
         </button>
         <button className={cx("wish", saved && "on")} aria-pressed={saved} aria-label={`Save ${p.name}`} onClick={() => toggleWish(p.id)}>
           <Icon name="heart" />
         </button>
-        <QuickButton product={p} image={image} />
-        {offer && <span className={cx("offer-tag", p.inStock === false && "low")} title={offer.title}>{offer.kind === "event" ? "Event" : "Offer"}</span>}
+        {category && <span className="cat-pill">{category}</span>}
+        {p.inStock === false && <span className="tag">Sold Out</span>}
+        {offer && <span className={cx("offer-tag", category && "low")} title={offer.title}>{offer.kind === "event" ? "Event" : "Offer"}</span>}
       </div>
       <h3>{p.name}</h3>
       <p className="price"><Price product={p} /></p>
@@ -40,6 +47,10 @@ function ProductCard({ product: p, index, offer }) {
           {"★".repeat(p.rating)}{"☆".repeat(5 - p.rating)}<small>({p.reviews})</small>
         </p>
       )}
+      <div className="card-actions">
+        <QuickButton product={p} image={image} />
+        <button className="view-details" onClick={() => openProduct(p.id)}>View Details</button>
+      </div>
     </article>
   );
 }

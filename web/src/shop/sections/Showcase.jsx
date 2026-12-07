@@ -4,7 +4,6 @@ import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { photoOf, photoUrl } from "../catalogue.js";
 import { magnetic } from "../effects.js";
-import { SantaFlights } from "../christmas/Effects.jsx";
 import { Lines, LinesHeading } from "../PageEffects.jsx";
 import { useShop } from "../ShopContext.jsx";
 import { YEAR } from "../year.js";
@@ -41,8 +40,7 @@ function Pieces({ pieces }) {
   };
 
   return (
-    <section ref={ref} className="drop santa-sky" id="drop" aria-roledescription="carousel" aria-label="The signature collection" {...useSwipe(step, 50)}>
-      <SantaFlights />
+    <section ref={ref} className="drop" id="drop" aria-roledescription="carousel" aria-label="The signature collection" {...useSwipe(step, 50)}>
       <div className="drop-copy">
         <LinesHeading lines={[<em key="year">{YEAR}</em>, "The Signature", "Collection"]} />
         <p><Lines of={["Featured looks, from the", "office to the weekend."]} /></p>

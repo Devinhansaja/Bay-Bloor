@@ -27,10 +27,8 @@ export function GallerySlides() {
   useEffect(() => {
     const list = row.current;
     if (!list) return undefined;
-    const fit = () => {
-      const min = Math.min(220, innerWidth * 0.42);
-      list.style.setProperty("--cols", Math.max(1, Math.floor((list.clientWidth + 20) / (min + 20))));
-    };
+    // The same counts as .products in classic.css: 4, then 3 under 1100px, then 2 under 620px.
+    const fit = () => list.style.setProperty("--cols", innerWidth > 1100 ? 4 : innerWidth > 620 ? 3 : 2);
     fit();
     const watcher = new ResizeObserver(fit);
     watcher.observe(list);

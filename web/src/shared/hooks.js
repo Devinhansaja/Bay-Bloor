@@ -1,12 +1,10 @@
-import { useEffect, useEffectEvent, useRef, useSyncExternalStore } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
-const motionQuery = matchMedia("(prefers-reduced-motion: reduce)");
-const watchMotion = (notify) => {
-  motionQuery.addEventListener("change", notify);
-  return () => motionQuery.removeEventListener("change", notify);
-};
-export const prefersReducedMotion = () => motionQuery.matches;
-export const useReducedMotion = () => useSyncExternalStore(watchMotion, prefersReducedMotion);
+// The store asked for a site with no animations, so every visitor gets the still version:
+// no scroll effects, typing, moving slides, flying photos or theme circle.
+// To bring the animations back, return to checking matchMedia("(prefers-reduced-motion: reduce)").
+export const prefersReducedMotion = () => true;
+export const useReducedMotion = () => true;
 
 /**
  * Repeats an action while the element is on screen and nobody is using it or an open window.

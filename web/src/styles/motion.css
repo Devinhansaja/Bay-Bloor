@@ -58,8 +58,6 @@
 #products { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 42vw), 1fr)); gap: 26px 20px; padding-block: 4px 18px; }
 #products .product h3 { width: fit-content; font-size: 14px; background: linear-gradient(var(--star), var(--star)) 0 100% / 0 2px no-repeat; transition: background-size .35s; }
 #products .product:hover h3 { background-size: 100% 2px; }
-#products .quick-add { inset: auto auto 14px 50%; translate: -50% 12px; border-radius: 30px; padding: 9px 22px; white-space: nowrap; z-index: 1; }
-#products .product-media:hover .quick-add, #products .quick-add:focus-visible { translate: -50% 0; }
 .rail-side { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
 .rail-count { font-size: 13px; color: var(--muted); }
 
@@ -134,7 +132,6 @@
   .footer .wordmark { margin-bottom: -24px; }
 }
 
-@media (hover: none) { #products .quick-add { translate: -50% 0; } }
 
 @media (prefers-reduced-motion: reduce) {
   .marquee-track { animation: none; }

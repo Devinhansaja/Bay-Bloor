@@ -69,7 +69,8 @@ export function Lines({ of }) {
   return of.map((line, i) => <Fragment key={i}>{i > 0 && <br />}{line}</Fragment>);
 }
 
-const TYPED = "h2:not([data-lines]), .eyebrow, .zoom-word, .wordmark, .made-by-name";
+// Headings fade in (see classic.css). Only the store's name in big letters and the GLOMA credit are typed.
+const TYPED = ".zoom-word, .wordmark, .made-by-name";
 const BIG = ".zoom-word, .wordmark"; // the store's name in large letters: typed more slowly
 
 /** Types one line of words after `delay` ms. Returns how long the typing takes. */
@@ -103,11 +104,6 @@ function typeIn(section) {
   for (const el of found) {
     // The name over the three photos waits for the photos to come in.
     typeOne(el, el.matches(BIG) ? { perChar: 150, most: 2600, delay: el.matches(".zoom-word") ? 900 : 0 } : {});
-  }
-  for (const heading of section.querySelectorAll("h2[data-lines]")) {
-    const lines = [...heading.querySelectorAll(".line > span")];
-    let delay = 0;
-    lines.forEach((line, i) => { delay += typeOne(line, { delay, perChar: 110, most: 1600, last: i === lines.length - 1 }); });
   }
 }
 

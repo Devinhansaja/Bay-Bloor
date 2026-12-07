@@ -1,8 +1,7 @@
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
 import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
-import { Lines, Reveal } from "../PageEffects.jsx";
-import { ChristmasCredit } from "../christmas/Credit.jsx";
+import { Reveal } from "../PageEffects.jsx";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 import { Logo } from "./Header.jsx";
 import { YEAR } from "../year.js";
@@ -29,29 +28,30 @@ export function Features() {
   );
 }
 
-export function Newsletter() {
-  const onSubmit = (e) => {
-    e.preventDefault();
-    const address = new FormData(e.currentTarget).get("email");
-    openEmail("Style list", `Hello,\n\nPlease add me to your style list: ${address}\n`);
-    toast("Opening your email app. Press send there to join.");
-  };
+const INSTAGRAM = "bayandbloordesigners";
+const INSTAGRAM_LINK = `https://www.instagram.com/${INSTAGRAM}/`;
+
+/** Joins the style list by opening the customer's email app. */
+function onSubscribe(e) {
+  e.preventDefault();
+  const address = new FormData(e.currentTarget).get("email");
+  openEmail("Style list", `Hello,
+
+Please add me to your style list: ${address}
+`);
+  toast("Opening your email app. Press send there to join.");
+}
+
+export function Instagram() {
   return (
-    <Reveal className="wrap newsletter">
-      <img src="/images/site/cat-47.jpg" alt="Woman in a blush ballroom dress" loading="lazy" />
-      <div>
-        <p className="eyebrow">Stay in touch</p>
-        <h2>Join Our Style List</h2>
-        <p>Email us to hear about new arrivals and collections.</p>
-        <form className="subscribe" onSubmit={onSubmit}>
-          <input type="email" name="email" required placeholder="Enter your email" aria-label="Email address" />
-          <button className="btn">Subscribe</button>
-        </form>
-      </div>
+    <Reveal className="insta">
+      <Icon name="instagram" />
+      <h2 className="insta-handle">@{INSTAGRAM}</h2>
+      <p>Like what you see? Shop the looks from our instafeed</p>
+      <a className="btn" href={INSTAGRAM_LINK} target="_blank" rel="noopener noreferrer">Follow Us</a>
     </Reveal>
   );
 }
-
 
 export function Footer() {
   const { cats } = useShop();
@@ -60,36 +60,42 @@ export function Footer() {
       <div className="wrap footer-grid">
         <div className="footer-brand">
           <Logo />
-          <p><Lines of={["Your destination for", "trend-forward fashion", "made simple."]} /></p>
+          <h4>Follow Us On</h4>
+          <a className="footer-social" href={INSTAGRAM_LINK} target="_blank" rel="noopener noreferrer" aria-label="Instagram"><Icon name="instagram" /></a>
         </div>
-        <nav aria-label="Shop">
-          <h4>Shop</h4>
-          <FilterLink filter="all">All Products</FilterLink>
+        <div>
+          <h4>About Us</h4>
+          <p>Welcome to <b>BAY &amp; BLOOR DESIGNERS</b>, your destination for trend-forward fashion made simple.</p>
+        </div>
+        <div>
+          <h4>Stay in Touch</h4>
+          <form className="footer-subscribe" onSubmit={onSubscribe}>
+            <input type="email" name="email" required placeholder="Put your email address" aria-label="Email address" />
+            <button>Subscribe</button>
+          </form>
+        </div>
+        <nav aria-label="Useful links">
+          <h4>Useful Links</h4>
+          <a href="#home">Home</a>
           {cats.mains.map((m) => <FilterLink key={m.id} filter={m.id}>{m.name}</FilterLink>)}
-        </nav>
-        <nav aria-label="Collections">
-          <h4>Collections</h4>
           {cats.categories.filter((c) => c.parent).map((c) => (
             <FilterLink key={c.id} filter={c.id}>{c.name} <small>· {cats.catById.get(c.parent)?.name}</small></FilterLink>
           ))}
         </nav>
-        <div>
-          <h4>Address</h4>
-          <p><Lines of={["First Canadian Place", "5700-100 King Street", "Toronto, ON, Canada", "M5X 1C7"]} /></p>
-        </div>
-        <nav aria-label="Contact">
-          <h4>Contact</h4>
-          <a href={PHONE_LINK}>{PHONE}</a>
-          <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-          <p>© {YEAR} Bay &amp; Bloor Designers Inc.</p>
-        </nav>
       </div>
-      <ChristmasCredit />
       <p className="made-by">
         Website by
         <span className="made-by-name">GLOMA International</span>
       </p>
       <p className="wordmark" aria-hidden="true">BAY &amp; BLOOR</p>
+      <div className="footer-contact">
+        <div className="wrap">
+          <p>Bay and Bloor Designers Inc. First Canadian Place, 5700-100 King Street, Toronto ON Canada. M5X 1C7</p>
+          <p>Hotline : <a href={PHONE_LINK}>{PHONE}</a></p>
+          <p><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
+        </div>
+        <p className="copyright">Copyright © {YEAR} Bay &amp; Bloor Designers</p>
+      </div>
     </footer>
   );
 }

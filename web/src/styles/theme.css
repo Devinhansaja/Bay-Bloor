@@ -66,7 +66,7 @@
   /* These sit on photos or are always dark, so they keep their own colours. */
   .cat, .footer, .lookbook, .craft-media, .product-media, .promo, .dots { --ink: #12100e; --white: #fff; --muted: #5f5a54; }
   .product-media, .promo { color: var(--ink); }
-  .promo .btn, .quick-add, .tag { color: #fff; }
+  .promo .btn, .tag { color: #fff; }
 }
 [data-theme="night"] {
   .hero-media img, .circles img, .cat img, .promo img, .product-media img, .garment img, .craft-media img,

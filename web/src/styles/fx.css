@@ -1,4 +1,4 @@
-/* Extra animations: flight to the bag, intro, tilt, coin and gold confetti. Pairs with src/shop/effects.js */
+/* Extra animations: flight to the bag, intro, coin and gold confetti. Pairs with src/shop/effects.js */
 
 /* Flight to the bag: a popover, so it always sits above the page and open windows */
 .flyer { position: fixed; inset: 0 auto auto 0; margin: 0; padding: 0; border: 0; background: none; overflow: visible; pointer-events: none; }
@@ -36,10 +36,6 @@
 .btn:hover::after { translate: 110% 0; transition: translate .7s; }
 .footer .wordmark { background-size: 220% 100%; animation: gold-flow 8s linear infinite alternate; }
 @keyframes gold-flow { to { background-position: 100% 0; } }
-
-/* Cards tilt toward the mouse */
-.product-media { transition: transform .35s, box-shadow .35s; }
-.product-media.tilt { transition-duration: .08s, .35s; box-shadow: 0 22px 40px rgb(50 35 15 / .2); }
 
 /* Circles, category cards and bag lines appear one after another */
 .circles li { animation: pop-in .6s cubic-bezier(.2, 1.4, .4, 1) backwards; animation-delay: calc(.4s + var(--i, 0) * 70ms); }

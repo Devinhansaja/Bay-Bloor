@@ -11,8 +11,9 @@ const clean = (m) => (MODES.some(([id]) => id === m) ? m : "auto");
 const listeners = new Set();
 const subscribe = (notify) => { listeners.add(notify); return () => listeners.delete(notify); };
 
-let mode = "auto";
-try { mode = clean(localStorage.getItem(KEY)); } catch { /* storage unavailable */ }
+// Light, like the shop's first website, until the customer picks another mode.
+let mode = "light";
+try { const saved = localStorage.getItem(KEY); if (saved) mode = clean(saved); } catch { /* storage unavailable */ }
 
 function apply() {
   root.dataset.theme = mode === "auto" ? (system.matches ? "dark" : "light") : mode;

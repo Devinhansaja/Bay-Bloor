@@ -109,20 +109,3 @@ export const magnetic = hasMouse ? {
   },
   onPointerLeave: (e) => { e.currentTarget.style.transform = ""; },
 } : {};
-
-/** Spread onto a product photo to tilt it toward the mouse. */
-export const tilt = hasMouse ? {
-  onPointerMove: (e) => {
-    if (prefersReducedMotion()) return;
-    const el = e.currentTarget;
-    const r = el.getBoundingClientRect();
-    const px = (e.clientX - r.left) / r.width - 0.5;
-    const py = (e.clientY - r.top) / r.height - 0.5;
-    el.classList.add("tilt");
-    el.style.transform = `perspective(800px) rotateX(${(-py * 9).toFixed(2)}deg) rotateY(${(px * 9).toFixed(2)}deg)`;
-  },
-  onPointerLeave: (e) => {
-    e.currentTarget.classList.remove("tilt");
-    e.currentTarget.style.transform = "";
-  },
-} : {};
