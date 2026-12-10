@@ -50,7 +50,7 @@ export default function Header({ onOpenCart }) {
           );
         })}
         {gallery.length > 0 && (
-          <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>Gallery</a>
+          <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>Our Designs</a>
         )}
         <a href="#contact" {...item("contact")}>Contact</a>
       </nav>

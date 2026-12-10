@@ -131,8 +131,15 @@ h2 { font-family: var(--title); font-weight: 600; text-transform: uppercase; let
   .cat-pill { background: #2a251f; color: #e8dcc8; }
 }
 
+/* ---------- The second picture, under the top banner ---------- */
+/* The button sits under the picture, so it never covers the people in it */
+.second-banner { display: grid; justify-items: center; gap: 16px; margin-top: clamp(24px, 4vw, 44px); }
+.second-banner img { width: 100%; height: auto; border-radius: 8px; background: #e7e4df; }
+.second-banner .btn { padding: 11px 28px; }
+
 /* ---------- No animations ---------- */
 /* Everything shows at once and stays still. Hover colours change straight away. */
 html { scroll-behavior: auto; }
-*, *::before, *::after { animation: none !important; transition: none !important; }
+/* Santa's sleigh and the snow button are left alone: the store keeps them for Christmas. */
+:not(.sleigh, .sleigh *, .xmas-toggle, .xmas-toggle *), :not(.sleigh, .sleigh *)::before, :not(.sleigh, .sleigh *)::after { animation: none !important; transition: none !important; }
 .marquee-track { translate: none !important; }

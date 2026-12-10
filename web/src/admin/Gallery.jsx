@@ -114,8 +114,8 @@ export default function Gallery({ data, refresh }) {
         <button className="btn" onClick={() => setEditing({ item: null })}>Add Photo</button>
       </header>
       <p className="hint promo-hint">
-        Gallery photos show as a slideshow on the home page and on the Gallery page. They are not for sale.
-        The arrows change the order.
+        Your own designs, for display only. They show on the home page as "Our Own Designs" and on their own page,
+        marked as not for sale. The arrows change the order.
       </p>
       <div className="cat-tree">
         {list.map((g, i) => (

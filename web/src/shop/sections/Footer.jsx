@@ -2,6 +2,7 @@ import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
 import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
 import { Reveal } from "../PageEffects.jsx";
+import { ChristmasCredit } from "../christmas/Credit.jsx";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 import { Logo } from "./Header.jsx";
 import { YEAR } from "../year.js";
@@ -83,6 +84,7 @@ export function Footer() {
           ))}
         </nav>
       </div>
+      <ChristmasCredit />
       <p className="made-by">
         Website by
         <span className="made-by-name">GLOMA International</span>

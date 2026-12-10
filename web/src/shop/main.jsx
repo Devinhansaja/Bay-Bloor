@@ -4,6 +4,7 @@ import "../styles/styles.css";
 import "../styles/motion.css";
 import "../styles/fx.css";
 import "../styles/theme.css";
+import "../styles/christmas.css";
 import "../styles/classic.css";
 import ErrorBoundary from "../shared/ErrorBoundary.jsx";
 import App from "./App.jsx";

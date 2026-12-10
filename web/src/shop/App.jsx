@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { ToastHost } from "../shared/toast.jsx";
+import { ChristmasEffects } from "./christmas/Effects.jsx";
 import { Categories, Circles, Promos, Ticker } from "./sections/Collections.jsx";
 import Details from "./sections/Details.jsx";
 import { Features, Footer, Instagram } from "./sections/Footer.jsx";
@@ -10,7 +11,7 @@ import ProductRail from "./sections/ProductRail.jsx";
 import Offers from "./sections/Offers.jsx";
 import PromoPopup from "./sections/PromoPopup.jsx";
 import Showcase from "./sections/Showcase.jsx";
-import TopBanner from "./sections/TopBanner.jsx";
+import TopBanner, { SecondBanner } from "./sections/TopBanner.jsx";
 import Zoom from "./sections/Zoom.jsx";
 import CartDrawer from "./windows/CartDrawer.jsx";
 import CheckoutPage from "./windows/CheckoutPage.jsx";
@@ -35,6 +36,7 @@ export default function App() {
       <main>
         <TopBanner />
         <Circles />
+        <SecondBanner />
         <Ticker />
         <Offers />
         <Showcase />
@@ -49,6 +51,7 @@ export default function App() {
         <Instagram />
       </main>
       <Footer />
+      <ChristmasEffects />
 
       <QuickView />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />

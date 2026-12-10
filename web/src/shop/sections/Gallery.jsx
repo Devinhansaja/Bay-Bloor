@@ -39,11 +39,11 @@ export function GallerySlides() {
   return (
     <section ref={ref} className="wrap section gallery-slides" id="gallery-slides" aria-labelledby="galleryTitle">
       <div className="section-head">
-        <div><p className="eyebrow">Moments</p><h2 id="galleryTitle">Our Gallery</h2></div>
+        <div><p className="eyebrow">For display only · Not for sale</p><h2 id="galleryTitle">Our Own Designs</h2></div>
         <div className="gallery-head-side">
           <button className="gallery-arrow" aria-label="Previous photos" onClick={() => step(-1)}>‹</button>
           <button className="gallery-arrow" aria-label="Next photos" onClick={() => step(1)}>›</button>
-          <button className="link" onClick={() => openGallery()}>View Gallery <Icon name="arrow" /></button>
+          <button className="link" onClick={() => openGallery()}>View All Designs <Icon name="arrow" /></button>
         </div>
       </div>
       <div ref={row} className="gallery-row">
@@ -84,9 +84,9 @@ export function GalleryPage() {
     <Dialog open={open} onClose={close} closeOutside={false} className="checkout-page gallery-page" aria-labelledby="galleryPageTitle">
       <div className="co-scroll">
         <header className="co-head">
-          {shown && <button type="button" className="co-back" onClick={() => setBig(null)}><Icon name="arrow" /> All photos</button>}
-          <h1 id="galleryPageTitle">Gallery</h1>
-          <button type="button" className="icon-btn" aria-label="Close gallery" onClick={close}><Icon name="close" /></button>
+          {shown && <button type="button" className="co-back" onClick={() => setBig(null)}><Icon name="arrow" /> All designs</button>}
+          <h1 id="galleryPageTitle">Our Own Designs</h1>
+          <button type="button" className="icon-btn" aria-label="Close our own designs" onClick={close}><Icon name="close" /></button>
         </header>
         {shown ? (
           <figure className="gallery-big" {...swipe}>
@@ -105,7 +105,7 @@ export function GalleryPage() {
           </figure>
         ) : (
           <div className="gallery-grid">
-            <p className="gallery-note">Photos from Bay &amp; Bloor. The pieces in the gallery are not for sale.</p>
+            <p className="gallery-note">Designed by Bay &amp; Bloor. These pieces are for display only and are not for sale.</p>
             {photos.map((g, i) => (
               <button key={g.id} className="gallery-tile" style={{ "--i": Math.min(i, 12) }} onClick={() => setBig(i)}>
                 <img src={photoUrl(g.photo)} alt="" loading="lazy" />

@@ -4,9 +4,10 @@ import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import { photoOf, photoUrl } from "../catalogue.js";
 import { magnetic } from "../effects.js";
+import { SantaFlights } from "../christmas/Effects.jsx";
 import { Lines, LinesHeading } from "../PageEffects.jsx";
 import { useShop } from "../ShopContext.jsx";
-import { YEAR } from "../year.js";
+import { COLLECTION } from "../year.js";
 import Price from "../Price.jsx";
 
 /** Up to 7 products marked "featured" in the admin panel, or the first products if none are. */
@@ -40,9 +41,10 @@ function Pieces({ pieces }) {
   };
 
   return (
-    <section ref={ref} className="drop" id="drop" aria-roledescription="carousel" aria-label="The signature collection" {...useSwipe(step, 50)}>
+    <section ref={ref} className="drop santa-sky" id="drop" aria-roledescription="carousel" aria-label="The signature collection" {...useSwipe(step, 50)}>
+      <SantaFlights />
       <div className="drop-copy">
-        <LinesHeading lines={[<em key="year">{YEAR}</em>, "The Signature", "Collection"]} />
+        <LinesHeading lines={[<em key="year">{COLLECTION}</em>, "The Signature", "Collection"]} />
         <p><Lines of={["Featured looks, from the", "office to the weekend."]} /></p>
         <div className={cx("drop-item", shown !== active && "out")}>
           <strong>{pieces[shown].name}</strong><Price product={pieces[shown]} id="dropPrice" />

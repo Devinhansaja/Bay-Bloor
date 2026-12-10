@@ -1,4 +1,5 @@
 import { pad } from "../../shared/format.js";
+import { SantaFlights } from "../christmas/Effects.jsx";
 import { LinesHeading } from "../PageEffects.jsx";
 import { useShop } from "../ShopContext.jsx";
 
@@ -13,7 +14,8 @@ const LOOKS = [
 export default function Lookbook() {
   const { openProduct } = useShop();
   return (
-    <section className="wrap journal" id="journal">
+    <section className="wrap journal santa-sky" id="journal">
+      <SantaFlights />
       <p className="eyebrow">Lookbook</p>
       <LinesHeading className="giant" lines={["Wear It", "Your Way."]} />
       <div className="journal-grid">
