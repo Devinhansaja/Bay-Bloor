@@ -39,7 +39,7 @@ export function GallerySlides() {
   return (
     <section ref={ref} className="wrap section gallery-slides" id="gallery-slides" aria-labelledby="galleryTitle">
       <div className="section-head">
-        <div><p className="eyebrow">For display only · Not for sale</p><h2 id="galleryTitle">Our Own Designs</h2></div>
+        <div><p className="eyebrow">For display only · Not for sale</p><h2 id="galleryTitle">My Designs</h2></div>
         <div className="gallery-head-side">
           <button className="gallery-arrow" aria-label="Previous photos" onClick={() => step(-1)}>‹</button>
           <button className="gallery-arrow" aria-label="Next photos" onClick={() => step(1)}>›</button>
@@ -67,7 +67,7 @@ export function GalleryPage() {
 
   useEffect(() => onOpenGallery((start) => { setOpen(true); setBig(start); }), []);
   // A link to /#gallery opens the page.
-  useEffect(() => { if (location.hash === "#gallery" && photos.length) setOpen(true); }, [photos.length]);
+  useEffect(() => { if (location.hash === "#gallery") setOpen(true); }, []);
   useEffect(() => {
     if (big === null) return undefined;
     const onKey = (e) => {
@@ -85,8 +85,8 @@ export function GalleryPage() {
       <div className="co-scroll">
         <header className="co-head">
           {shown && <button type="button" className="co-back" onClick={() => setBig(null)}><Icon name="arrow" /> All designs</button>}
-          <h1 id="galleryPageTitle">Our Own Designs</h1>
-          <button type="button" className="icon-btn" aria-label="Close our own designs" onClick={close}><Icon name="close" /></button>
+          <h1 id="galleryPageTitle">My Designs</h1>
+          <button type="button" className="icon-btn" aria-label="Close my designs" onClick={close}><Icon name="close" /></button>
         </header>
         {shown ? (
           <figure className="gallery-big" {...swipe}>
@@ -112,6 +112,7 @@ export function GalleryPage() {
                 {g.title && <span>{g.title}</span>}
               </button>
             ))}
+            {photos.length === 0 && <p className="gallery-note">New designs are coming soon.</p>}
           </div>
         )}
       </div>

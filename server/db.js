@@ -8,7 +8,7 @@ let db = null; // stays empty online until a database is connected
 if (DATABASE_READY) db = CLOUD ? require("./database/postgres.js").open(DATABASE_URL) : require("./database/sqlite.js").open(DATA);
 
 // Raise this when the tables change, so the online database is updated too.
-const VERSION = 6;
+const VERSION = 7;
 const TABLES = [
   `CREATE TABLE IF NOT EXISTS products (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, description TEXT NOT NULL DEFAULT '', price_cents INTEGER NOT NULL,
@@ -69,6 +69,20 @@ async function getSettings(from = db) {
 const setSetting = (key, value, to = db) =>
   to.run("INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
 
+/* ---------- Changes the store asked for, made once ---------- */
+// Version 7 (December 2026): the category is called "Ballroom Dancing Costumes", not just "Ballroom",
+// and the black dance dress belongs with the dancing costumes, not with yoga wear.
+async function storeChanges7(t) {
+  await t.run("UPDATE categories SET name = ? WHERE id = ? AND name = ?", "Ballroom Dancing Costumes", "women-ballroom", "Ballroom");
+  const dress = await t.one("SELECT tags FROM products WHERE id = ?", "nba7f130b");
+  const ballroom = await t.one("SELECT id FROM categories WHERE id = ?", "women-ballroom");
+  if (!dress || !ballroom) return;
+  const tags = JSON.parse(dress.tags);
+  if (!tags.includes("women-yoga")) return;
+  const moved = [...new Set(tags.map((tag) => (tag === "women-yoga" ? "women-ballroom" : tag)))];
+  await t.run("UPDATE products SET tags = ? WHERE id = ?", JSON.stringify(moved), "nba7f130b");
+}
+
 /* ---------- First start ---------- */
 async function addStarterProducts(t) {
   for (const [i, p] of starterProducts.entries()) {
@@ -116,6 +130,7 @@ async function prepare() {
       await setSetting("seeded", true, t);
     }
     if (!(await getSettings(t)).categories_seeded) await addStarterCategories(t);
+    if ((version ?? 0) < 7) await storeChanges7(t);
     if (version !== VERSION) await setSetting("version", VERSION, t);
   });
 }

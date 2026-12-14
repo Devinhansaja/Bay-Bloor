@@ -7,7 +7,7 @@ const STARTER_CATEGORIES = [
   { id: "women-business", name: "Business Wear", parent: "women", photo: "images/products/468-1.jpg" },
   { id: "women-yoga", name: "Yoga Wear", parent: "women", photo: "images/products/560-7.jpg" },
   { id: "women-casual", name: "Casual Wear", parent: "women", photo: "images/products/beige-outfit-1.jpg" },
-  { id: "women-ballroom", name: "Ballroom", parent: "women", photo: "images/site/cat-47.jpg" },
+  { id: "women-ballroom", name: "Ballroom Dancing Costumes", parent: "women", photo: "images/site/cat-47.jpg" },
   { id: "men", name: "Men", parent: "", photo: "images/products/450-1.jpg" },
   { id: "men-business", name: "Business Wear", parent: "men", photo: "images/products/442-1.jpg" },
   { id: "men-batik", name: "Batik", parent: "men", photo: "images/site/cat-49.jpg" },

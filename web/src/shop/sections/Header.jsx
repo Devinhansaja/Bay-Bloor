@@ -4,7 +4,7 @@ import { useScrollFrame } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import ThemePicker from "../../shared/theme.jsx";
 import { PHONE_LINK } from "../catalogue.js";
-import { openGallery, useGallery } from "../gallery.js";
+import { openGallery } from "../gallery.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
 
@@ -23,7 +23,6 @@ export default function Header({ onOpenCart }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("home");
-  const gallery = useGallery();
   const item = (key) => ({ className: active === key ? "active" : undefined, onClick: () => { setActive(key); setMenuOpen(false); } });
   useScrollFrame(() => setScrolled(scrollY > 10));
 
@@ -35,7 +34,13 @@ export default function Header({ onOpenCart }) {
         onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" /></button>
       <Logo />
       <nav className="nav" id="nav" aria-label="Main">
-        <a href="#home" {...item("home")}>Home</a>
+        {/* The owner's own designs have their own place under Home. They are for display only. */}
+        <div className="nav-group has-subs">
+          <a href="#home" {...item("home")}>Home</a>
+          <div className="nav-sub">
+            <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>My Designs</a>
+          </div>
+        </div>
         {cats.mains.map((main) => {
           const subs = cats.subsOf(main.id);
           return (
@@ -49,9 +54,6 @@ export default function Header({ onOpenCart }) {
             </div>
           );
         })}
-        {gallery.length > 0 && (
-          <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>Our Designs</a>
-        )}
         <a href="#contact" {...item("contact")}>Contact</a>
       </nav>
       <div className="header-actions">
