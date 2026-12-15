@@ -1,16 +1,18 @@
 // Main and sub categories, managed in the admin panel. A product can be in several categories.
 const crypto = require("node:crypto");
 const { STARTER_CATEGORIES } = require("./category-seed.js");
-const { db } = require("./db.js");
+const { asArray, commitBatch, db } = require("./db.js");
 const { need } = require("./http.js");
 const { isPhoto } = require("./photos.js");
 
-const toCategory = (r) => ({ id: r.id, name: r.name, parent: r.parent, photo: r.photo });
+const toCategory = (r) => ({ id: r.id, name: r.name, parent: r.parent ?? "", photo: r.photo ?? "" });
+const bySortThenName = (a, b) => (a.sort ?? 0) - (b.sort ?? 0) || (a.name || "").localeCompare(b.name || "");
 
 /** All categories in display order: each main category, then its sub categories. */
 async function allCategories(from = db) {
   if (!from) return STARTER_CATEGORIES;
-  const rows = await from.all("SELECT * FROM categories ORDER BY sort, name");
+  const snap = await from.collection("categories").get();
+  const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(bySortThenName);
   const mains = rows.filter((r) => !r.parent);
   return mains.flatMap((m) => [m, ...rows.filter((r) => r.parent === m.id)]).map(toCategory);
 }
@@ -30,15 +32,20 @@ async function cleanCategory(b, old = null) {
   const name = text(b.name, 40);
   need(name, "Please enter a category name.");
   const parent = text(b.parent, 60);
+
+  const snap = await db.collection("categories").get();
+  const rows = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+
   if (parent) {
-    const main = await db.one("SELECT id, parent FROM categories WHERE id = ?", parent);
+    const main = rows.find((r) => r.id === parent);
     need(main && !main.parent, "Choose a main category.");
     need(parent !== old?.id, "A category can't be inside itself.");
-    if (old) need(!(await db.one("SELECT id FROM categories WHERE parent = ?", old.id)), "This category has sub categories, so it must stay a main category.");
+    if (old) need(!rows.some((r) => r.parent === old.id), "This category has sub categories, so it must stay a main category.");
   }
   const photo = text(b.photo, 300);
   need(!photo || isPhoto(photo), "Please upload the photo again.");
-  const twin = await db.one("SELECT id FROM categories WHERE parent = ? AND LOWER(name) = LOWER(?) AND id <> ?", parent, name, old?.id ?? "");
+  const lower = name.toLowerCase();
+  const twin = rows.find((r) => (r.parent || "") === parent && String(r.name || "").toLowerCase() === lower && r.id !== (old?.id ?? ""));
   need(!twin, parent ? "That main category already has a sub category with this name." : "There's already a main category with this name.");
   return { name, parent, photo };
 }
@@ -46,44 +53,75 @@ async function cleanCategory(b, old = null) {
 async function addCategory(values) {
   // The address part (id) is made from the names and never changes, so links keep working after a rename.
   const base = [values.parent, slug(values.name)].filter(Boolean).join("-") || `c${crypto.randomBytes(3).toString("hex")}`;
+  const snap = await db.collection("categories").select("sort").get();
+  const existing = new Set(snap.docs.map((d) => d.id));
+  let maxSort = 0;
+  for (const doc of snap.docs) {
+    const s = doc.data().sort;
+    if (typeof s === "number" && s > maxSort) maxSort = s;
+  }
   let id = base;
-  for (let n = 2; await db.one("SELECT id FROM categories WHERE id = ?", id); n++) id = `${base}-${n}`;
-  await db.run(`INSERT INTO categories (id, name, parent, photo, sort) VALUES (?, ?, ?, ?, (SELECT COALESCE(MAX(sort), 0) + 1 FROM categories))`,
-    id, values.name, values.parent, values.photo);
+  for (let n = 2; existing.has(id); n++) id = `${base}-${n}`;
+  await db.collection("categories").doc(id).set({
+    name: values.name, parent: values.parent, photo: values.photo, sort: maxSort + 1,
+  });
   return id;
 }
 
-const updateCategory = (id, v) => db.run("UPDATE categories SET name = ?, parent = ?, photo = ? WHERE id = ?", v.name, v.parent, v.photo, id);
+async function updateCategory(id, v) {
+  const ref = db.collection("categories").doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) return 0;
+  await ref.update({ name: v.name, parent: v.parent, photo: v.photo });
+  return 1;
+}
 
 /** Swaps a category with the one before or after it among its siblings. */
 async function moveCategory(id, step) {
   need(step === -1 || step === 1, "Choose up or down.");
-  await db.transaction(async (t) => {
-    const me = await t.one("SELECT id, parent, sort FROM categories WHERE id = ?", id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(db.collection("categories"));
+    const rows = snap.docs.map((d) => ({ id: d.id, ref: d.ref, ...d.data() }));
+    const me = rows.find((r) => r.id === id);
     need(me, "Category not found.", 404);
-    const siblings = await t.all("SELECT id, sort FROM categories WHERE parent = ? ORDER BY sort, name", me.parent);
+    const siblings = rows.filter((r) => (r.parent || "") === (me.parent || "")).sort(bySortThenName);
     const i = siblings.findIndex((s) => s.id === id);
     const other = siblings[i + step];
     if (!other) return;
     // Number the siblings again first, so equal numbers can't stop the swap.
     for (const [n, s] of siblings.entries()) s.sort = n;
     [siblings[i].sort, siblings[i + step].sort] = [siblings[i + step].sort, siblings[i].sort];
-    for (const s of siblings) await t.run("UPDATE categories SET sort = ? WHERE id = ?", s.sort, s.id);
+    for (const s of siblings) tx.update(s.ref, { sort: s.sort });
   });
 }
 
 /** Deletes a category. Its products stay, just without it. Offer buttons that opened it go to All Products. */
 async function deleteCategory(id) {
-  await db.transaction(async (t) => {
-    need(await t.one("SELECT id FROM categories WHERE id = ?", id), "Category not found.", 404);
-    need(!(await t.one("SELECT id FROM categories WHERE parent = ?", id)), "Move or delete its sub categories first.", 409);
-    for (const p of await t.all("SELECT id, tags FROM products")) {
-      const tags = JSON.parse(p.tags);
-      if (tags.includes(id)) await t.run("UPDATE products SET tags = ? WHERE id = ?", JSON.stringify(tags.filter((x) => x !== id)), p.id);
+  const catRef = db.collection("categories").doc(id);
+  const [catSnap, subSnap] = await Promise.all([
+    catRef.get(),
+    db.collection("categories").where("parent", "==", id).limit(1).get(),
+  ]);
+  need(catSnap.exists, "Category not found.", 404);
+  need(subSnap.empty, "Move or delete its sub categories first.", 409);
+
+  const [productsSnap, promosSnap] = await Promise.all([
+    db.collection("products").select("tags").get(),
+    db.collection("promos").where("link", "==", `collection:${id}`).get(),
+  ]);
+
+  const ops = [];
+  for (const doc of productsSnap.docs) {
+    const tags = asArray(doc.data().tags);
+    if (tags.includes(id)) {
+      ops.push((b) => b.update(doc.ref, { tags: tags.filter((x) => x !== id) }));
     }
-    await t.run("UPDATE promos SET link = 'collection:all' WHERE link = ?", `collection:${id}`);
-    await t.run("DELETE FROM categories WHERE id = ?", id);
-  });
+  }
+  for (const doc of promosSnap.docs) {
+    ops.push((b) => b.update(doc.ref, { link: "collection:all" }));
+  }
+  ops.push((b) => b.delete(catRef));
+  await commitBatch(ops);
 }
 
 module.exports = { allCategories, validTags, cleanCategory, addCategory, updateCategory, moveCategory, deleteCategory };

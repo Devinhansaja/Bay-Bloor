@@ -11,7 +11,30 @@ if (!CLOUD && fs.existsSync(envFile)) process.loadEnvFile(envFile);
 
 // Vercel's test ("preview") sites never use the real store's data.
 const PREVIEW = CLOUD && process.env.VERCEL_ENV === "preview";
-const DATABASE_URL = PREVIEW ? "" : process.env.DATABASE_URL || process.env.POSTGRES_URL || "";
+
+function resolveServiceAccountPath() {
+  const configured = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || "";
+  if (configured) {
+    const resolved = path.isAbsolute(configured) ? configured : path.resolve(ROOT, configured);
+    return fs.existsSync(resolved) ? resolved : "";
+  }
+  const fallback = path.join(ROOT, "firebase-service-account.json");
+  return fs.existsSync(fallback) ? fallback : "";
+}
+
+const FIREBASE_SERVICE_ACCOUNT_PATH = PREVIEW ? "" : resolveServiceAccountPath();
+const FIREBASE_SERVICE_ACCOUNT_JSON = PREVIEW ? "" : process.env.FIREBASE_SERVICE_ACCOUNT_JSON || "";
+const FIREBASE_PROJECT_ID = PREVIEW ? "" : process.env.FIREBASE_PROJECT_ID || "";
+const FIREBASE_CLIENT_EMAIL = PREVIEW ? "" : process.env.FIREBASE_CLIENT_EMAIL || "";
+const FIREBASE_PRIVATE_KEY = PREVIEW ? "" : (process.env.FIREBASE_PRIVATE_KEY || "").replace(/\\n/g, "\n");
+const GOOGLE_APPLICATION_CREDENTIALS = PREVIEW ? "" : process.env.GOOGLE_APPLICATION_CREDENTIALS || "";
+
+const FIREBASE_READY = !PREVIEW && Boolean(
+  FIREBASE_SERVICE_ACCOUNT_PATH
+  || FIREBASE_SERVICE_ACCOUNT_JSON
+  || (FIREBASE_PROJECT_ID && FIREBASE_CLIENT_EMAIL && FIREBASE_PRIVATE_KEY)
+  || GOOGLE_APPLICATION_CREDENTIALS,
+);
 
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || "";
 const STRIPE_HOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
@@ -21,11 +44,14 @@ const override = process.env.STRIPE_API_BASE || "";
 const STRIPE_API = /^http:\/\/127\.0\.0\.1:\d+$/.test(override) && !LIVE ? override : "https://api.stripe.com";
 
 module.exports = {
-  ROOT, CLOUD, DATABASE_URL, STRIPE_KEY, STRIPE_HOOK, LIVE, STRIPE_API,
+  ROOT, CLOUD, STRIPE_KEY, STRIPE_HOOK, LIVE, STRIPE_API,
+  FIREBASE_SERVICE_ACCOUNT_PATH, FIREBASE_SERVICE_ACCOUNT_JSON,
+  FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY,
+  GOOGLE_APPLICATION_CREDENTIALS, FIREBASE_READY,
   DATA: process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data"),
   // On Vercel the admin password is an environment variable. On this computer, set-password.js saves it.
   ADMIN_PASSWORD: CLOUD ? process.env.ADMIN_PASSWORD || "" : "",
   BLOB_READY: CLOUD && !PREVIEW && Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN),
-  // False on Vercel until a database is connected. The shop then shows the starter products.
-  DATABASE_READY: !CLOUD || Boolean(DATABASE_URL),
+  // False until Firebase Firestore credentials are configured. The shop then shows the starter products.
+  DATABASE_READY: FIREBASE_READY,
 };

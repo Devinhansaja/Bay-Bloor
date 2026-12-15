@@ -1,7 +1,7 @@
 // Stripe Checkout. Prices come from the database, and only Stripe can say that an order is paid.
 const crypto = require("node:crypto");
 const { CLOUD, LIVE, STRIPE_API, STRIPE_HOOK, STRIPE_KEY } = require("./config.js");
-const { db } = require("./db.js");
+const { asArray, db } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const { MAX_PER_ORDER } = require("./products.js");
 
@@ -34,10 +34,14 @@ const paymentsReady = (settings, https) => paymentChecklist(settings, https).eve
 /** Checks the bag against the database. Names and prices never come from the browser. */
 async function checkBag(lines, note, settings) {
   need(Array.isArray(lines) && lines.length > 0 && lines.length <= 50, "Your bag is empty.");
-  const ids = [...new Set(lines.map((line) => line?.id).filter((id) => typeof id === "string"))];
+  const ids = [...new Set(lines.map((line) => line?.id).filter((id) => typeof id === "string" && id.length > 0))];
   need(ids.length, "An item in your bag is no longer available. Please refresh the page.", 409);
-  const rows = await db.all(`SELECT * FROM products WHERE visible = 1 AND id IN (${ids.map(() => "?").join(", ")})`, ...ids);
-  const byId = new Map(rows.map((row) => [row.id, row]));
+
+  const snaps = await db.getAll(...ids.map((id) => db.collection("products").doc(id)));
+  const byId = new Map();
+  for (const snap of snaps) {
+    if (snap.exists && Boolean(snap.data().visible)) byId.set(snap.id, { id: snap.id, ...snap.data() });
+  }
 
   let subtotal = 0, needsNote = false, ownShipping = 0, storeShipping = false;
   const wanted = new Map();
@@ -45,27 +49,38 @@ async function checkBag(lines, note, settings) {
     const row = byId.get(line?.id);
     need(row, "An item in your bag is no longer available. Please refresh the page.", 409);
     need(row.price_cents > 0, `Please contact us for the price of ${row.name}.`, 409);
-    need(row.in_stock, `${row.name} is sold out. Please remove it from your bag.`, 409);
+    need(Boolean(row.in_stock), `${row.name} is sold out. Please remove it from your bag.`, 409);
     need(Number.isInteger(line.qty) && line.qty >= 1 && line.qty <= MAX_PER_ORDER, `Please choose a quantity from 1 to ${MAX_PER_ORDER}.`);
     // Stock is for the whole product, across all its sizes and colours.
     wanted.set(row.id, (wanted.get(row.id) || 0) + line.qty);
-    need(row.qty !== 0, `${row.name} is sold out. Please remove it from your bag.`, 409);
-    need(row.qty === null || wanted.get(row.id) <= row.qty, `Only ${row.qty} of ${row.name} left. Please change the quantity in your bag.`, 409);
+    const stockQty = row.qty ?? null;
+    need(stockQty !== 0, `${row.name} is sold out. Please remove it from your bag.`, 409);
+    need(stockQty === null || wanted.get(row.id) <= stockQty, `Only ${stockQty} of ${row.name} left. Please change the quantity in your bag.`, 409);
 
+<<<<<<< HEAD
     const parsedSizes = JSON.parse(row.sizes);
     const sizes = parsedSizes.length ? parsedSizes : ["S", "M", "L", "XL", "XXL"];
     const colours = JSON.parse(row.colours);
+=======
+    const sizes = asArray(row.sizes);
+    const colours = asArray(row.colours);
+>>>>>>> main
     const colour = colours.length === 1 ? colours[0] : line.colour;
     need(!colours.length || colours.includes(colour), `Please choose a colour for ${row.name} again.`, 409);
     if (!parsedSizes.length && !sizes.includes(line.size)) needsNote = true;
     else need(sizes.includes(line.size), `Please choose a size for ${row.name} again.`, 409);
 
-    if (row.shipping_cents === null) storeShipping = true;
+    if (row.shipping_cents == null) storeShipping = true;
     else ownShipping += row.shipping_cents * line.qty;
     subtotal += row.price_cents * line.qty;
     return {
+<<<<<<< HEAD
       id: row.id, name: row.name, size: sizes.includes(line.size) ? line.size : "See note", qty: line.qty, price: row.price_cents,
       colour: colours.length ? colour : "", tagNo: row.tag_no,
+=======
+      id: row.id, name: row.name, size: sizes.length ? line.size : "See note", qty: line.qty, price: row.price_cents,
+      colour: colours.length ? colour : "", tagNo: row.tag_no || "",
+>>>>>>> main
     };
   });
   need(!needsNote || note.length >= 2, "Please tell us your preferred size and colour.");
@@ -80,8 +95,12 @@ async function createCheckout(body, settings, site) {
   const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
 
   const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
-  await db.run("INSERT INTO orders (id, created_at, subtotal, note, items, live) VALUES (?, ?, ?, ?, ?, ?)",
-    id, Date.now(), subtotal, note, JSON.stringify(items), LIVE ? 1 : 0);
+  const orderRef = db.collection("orders").doc(id);
+  await orderRef.set({
+    created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
+    session_id: null, payment_intent: null, live: LIVE, subtotal, shipping: null, tax: null, total: null,
+    name: null, email: null, phone: null, address: null, note, items, stock_short: false, method: "card",
+  });
 
   const tax = settings.tax_mode === "stripe";
   const params = {
@@ -110,41 +129,73 @@ async function createCheckout(body, settings, site) {
   try {
     const session = await stripe("POST", "/v1/checkout/sessions", params, id);
     need(typeof session.url === "string" && session.id, "Payment could not be started.", 502);
-    await db.run("UPDATE orders SET session_id = ? WHERE id = ?", session.id, id);
+    await orderRef.update({ session_id: session.id });
     return session.url;
   } catch (e) {
     console.error(`Order ${id}: ${e.message}`);
-    await db.run("UPDATE orders SET payment = 'failed' WHERE id = ? AND payment = 'pending'", id);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      if (snap.exists && snap.data().payment === "pending") tx.update(orderRef, { payment: "failed" });
+    });
     throw new HttpError(502, "Payment could not be started. You have not been charged. Please try again.");
   }
+}
+
+/** Reads all products for an order inside a Firestore transaction and returns the stock updates to apply. */
+async function planStockDeduction(tx, orderItems) {
+  const needed = new Map();
+  for (const item of asArray(orderItems)) {
+    needed.set(item.id, (needed.get(item.id) || 0) + item.qty);
+  }
+  const sortedIds = [...needed.keys()].sort();
+  const refs = sortedIds.map((id) => db.collection("products").doc(id));
+  const snaps = refs.length ? await Promise.all(refs.map((ref) => tx.get(ref))) : [];
+
+  const updates = [];
+  let stockShort = false;
+  for (const snap of snaps) {
+    if (!snap.exists) continue;
+    const current = snap.data().qty;
+    if (current === null || current === undefined) continue;
+    const left = current - needed.get(snap.id);
+    if (left < 0) {
+      stockShort = true;
+      updates.push({ ref: snap.ref, qty: 0 });
+    } else {
+      updates.push({ ref: snap.ref, qty: left });
+    }
+  }
+  return { updates, stockShort };
 }
 
 /** Records a payment and takes its items out of stock. Repeated calls change nothing more. */
 async function recordPayment(order, s) {
   const ship = s.shipping_details || {};
   const who = s.customer_details || {};
-  await db.transaction(async (t) => {
-    const changed = await t.run(`UPDATE orders SET payment = 'paid', paid_at = ?, payment_intent = ?, shipping = ?, tax = ?, total = ?,
-      name = ?, email = ?, phone = ?, address = ? WHERE id = ? AND payment NOT IN ('paid', 'refunded', 'part_refunded')`,
-    Date.now(), typeof s.payment_intent === "string" ? s.payment_intent : null, s.total_details?.amount_shipping ?? 0,
-    s.total_details?.amount_tax ?? 0, s.amount_total, ship.name || who.name || "", who.email || "", who.phone || "",
-    JSON.stringify(ship.address || who.address || {}), order.id);
-    if (changed) await takeStock(t, order);
-  });
-}
+  const orderRef = db.collection("orders").doc(order.id);
 
-/** Takes a paid order's items out of stock. Call it inside the transaction that marks the order as paid. */
-async function takeStock(t, order) {
-  // Always in the same order, so two payments can't block each other.
-  const items = JSON.parse(order.items).sort((a, b) => (a.id < b.id ? -1 : 1));
-  for (const item of items) {
-    // The subtraction also locks this product until the payment is saved.
-    const left = await t.one("UPDATE products SET qty = qty - ? WHERE id = ? AND qty IS NOT NULL RETURNING qty", item.qty, item.id);
-    if (left && left.qty < 0) {
-      await t.run("UPDATE products SET qty = 0 WHERE id = ?", item.id);
-      await t.run("UPDATE orders SET stock_short = 1 WHERE id = ?", order.id);
-    }
-  }
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    if (!snap.exists) return;
+    const current = snap.data();
+    if (["paid", "refunded", "part_refunded"].includes(current.payment)) return;
+
+    const { updates, stockShort } = await planStockDeduction(tx, current.items);
+    tx.update(orderRef, {
+      payment: "paid",
+      paid_at: Date.now(),
+      payment_intent: typeof s.payment_intent === "string" ? s.payment_intent : null,
+      shipping: s.total_details?.amount_shipping ?? 0,
+      tax: s.total_details?.amount_tax ?? 0,
+      total: s.amount_total,
+      name: ship.name || who.name || "",
+      email: who.email || "",
+      phone: who.phone || "",
+      address: ship.address || who.address || {},
+      stock_short: Boolean(current.stock_short) || stockShort,
+    });
+    for (const u of updates) tx.update(u.ref, { qty: u.qty });
+  });
 }
 
 /* ---------- Other ways to pay: the shop saves the order, and the admin marks it as paid by hand ---------- */
@@ -153,7 +204,6 @@ const EMAIL_RE = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,24}$/;
 const PAYPAL_RE = /^[A-Za-z0-9]{1,20}$/;
 const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 
-/** The ways a customer can pay right now, with the details they need. */
 /** Which ways to pay are switched on. Until the admin saves a choice, "Pay later" is on so customers can always order. */
 const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: true };
 
@@ -216,10 +266,12 @@ async function createManualOrder(body, settings, https) {
   const total = delivery === null ? null : subtotal + delivery;
 
   const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
-  await db.run(`INSERT INTO orders (id, created_at, subtotal, shipping, tax, total, note, items, live, method, name, email, phone, address)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?)`,
-  id, Date.now(), subtotal, delivery, total === null ? null : 0, total, note, JSON.stringify(items), method,
-  customer.name, customer.email, customer.phone, JSON.stringify(customer.address));
+  await db.collection("orders").doc(id).set({
+    created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
+    session_id: null, payment_intent: null, live: true, subtotal, shipping: delivery,
+    tax: total === null ? null : 0, total, note, items, stock_short: false, method,
+    name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
+  });
   return {
     id, method, subtotal, shipping: delivery, total,
     etransfer: method === "etransfer" ? methods.etransfer : null, paypal: method === "paypal" ? methods.paypal : null,
@@ -228,37 +280,58 @@ async function createManualOrder(body, settings, https) {
 
 /** The admin received the money for an order paid outside the shop. */
 async function markPaidByHand(id) {
-  const order = await db.one("SELECT * FROM orders WHERE id = ?", id);
-  need(order, "Order not found.", 404);
-  need(order.method !== "card", "Card orders are marked as paid by Stripe.", 409);
-  need(order.payment === "pending", "This order isn't waiting for payment.", 409);
-  await db.transaction(async (t) => {
-    const changed = await t.run("UPDATE orders SET payment = 'paid', paid_at = ? WHERE id = ? AND payment = 'pending'", Date.now(), id);
-    if (changed) await takeStock(t, order);
+  const orderRef = db.collection("orders").doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    need(snap.exists, "Order not found.", 404);
+    const order = snap.data();
+    need(order.method !== "card", "Card orders are marked as paid by Stripe.", 409);
+    need(order.payment === "pending", "This order isn't waiting for payment.", 409);
+
+    const { updates, stockShort } = await planStockDeduction(tx, order.items);
+    tx.update(orderRef, { payment: "paid", paid_at: Date.now(), stock_short: Boolean(order.stock_short) || stockShort });
+    for (const u of updates) tx.update(u.ref, { qty: u.qty });
   });
 }
 
 /** The customer won't pay an order paid outside the shop. Nothing was taken out of stock for it. */
 async function cancelUnpaid(id) {
-  const order = await db.one("SELECT method, payment FROM orders WHERE id = ?", id);
-  need(order, "Order not found.", 404);
-  need(order.method !== "card" && order.payment === "pending", "Only unpaid e-Transfer, PayPal or pay-later orders can be closed here.", 409);
-  await db.run("UPDATE orders SET payment = 'expired' WHERE id = ? AND payment = 'pending'", id);
+  const orderRef = db.collection("orders").doc(id);
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    need(snap.exists, "Order not found.", 404);
+    const order = snap.data();
+    need(order.method !== "card" && order.payment === "pending", "Only unpaid e-Transfer, PayPal or pay-later orders can be closed here.", 409);
+    tx.update(orderRef, { payment: "expired" });
+  });
 }
 
 /** Asks Stripe for the real state of a checkout and records it. Safe to call many times. */
 async function syncSession(sessionId) {
-  const order = typeof sessionId === "string" ? await db.one("SELECT * FROM orders WHERE session_id = ?", sessionId) : null;
-  if (!order) return null;
+  if (typeof sessionId !== "string" || !sessionId) return null;
+  const querySnap = await db.collection("orders").where("session_id", "==", sessionId).limit(1).get();
+  if (querySnap.empty) return null;
+  const doc = querySnap.docs[0];
+  const order = { id: doc.id, ...doc.data() };
   if (order.payment === "paid" || order.payment.endsWith("refunded")) return order;
+
   const s = await stripe("GET", `/v1/checkout/sessions/${encodeURIComponent(sessionId)}`);
   if (s.id !== sessionId || s.client_reference_id !== order.id || s.currency !== "cad" || s.amount_subtotal !== order.subtotal) {
     console.error(`Order ${order.id}: Stripe details do not match, not marked as paid.`);
     return order;
   }
-  if (s.payment_status === "paid") await recordPayment(order, s);
-  else if (s.status === "expired") await db.run("UPDATE orders SET payment = 'expired' WHERE id = ? AND payment IN ('pending', 'failed')", order.id);
-  return db.one("SELECT * FROM orders WHERE id = ?", order.id);
+  if (s.payment_status === "paid") {
+    await recordPayment(order, s);
+  } else if (s.status === "expired") {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (snap.exists && ["pending", "failed"].includes(snap.data().payment)) {
+        tx.update(doc.ref, { payment: "expired" });
+      }
+    });
+  }
+  const latest = await doc.ref.get();
+  return latest.exists ? { id: latest.id, ...latest.data() } : null;
 }
 
 /** Makes sure a message really came from Stripe. `raw` must be the exact bytes that were sent. */
@@ -281,12 +354,22 @@ async function handleWebhook(raw, signature) {
   const object = event?.data?.object || {};
   if (String(event.type).startsWith("checkout.session.")) {
     await syncSession(object.id);
-    if (event.type === "checkout.session.async_payment_failed") {
-      await db.run("UPDATE orders SET payment = 'failed' WHERE session_id = ? AND payment = 'pending'", object.id);
+    if (event.type === "checkout.session.async_payment_failed" && typeof object.id === "string") {
+      const snap = await db.collection("orders").where("session_id", "==", object.id).limit(1).get();
+      if (!snap.empty && snap.docs[0].data().payment === "pending") {
+        await snap.docs[0].ref.update({ payment: "failed" });
+      }
     }
   } else if (event.type === "charge.refunded" && typeof object.payment_intent === "string") {
-    const changed = await db.run("UPDATE orders SET payment = ? WHERE payment_intent = ? AND payment IN ('paid', 'part_refunded')",
-      object.refunded ? "refunded" : "part_refunded", object.payment_intent);
+    const snap = await db.collection("orders").where("payment_intent", "==", object.payment_intent).get();
+    let changed = 0;
+    const nextPayment = object.refunded ? "refunded" : "part_refunded";
+    for (const doc of snap.docs) {
+      if (["paid", "part_refunded"].includes(doc.data().payment)) {
+        await doc.ref.update({ payment: nextPayment });
+        changed++;
+      }
+    }
     if (!changed) console.error("Refund received for a payment that isn't recorded as paid here.");
   }
 }

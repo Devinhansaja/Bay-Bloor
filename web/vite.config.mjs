@@ -8,6 +8,7 @@ const proxy = { target: STORE, headers: { Origin: STORE } };
 
 export default defineConfig({
   root: here("."), // only this folder is built or served, never the server, data or .env
+  envDir: here(".."), // reads only VITE_* variables from the project root .env
   plugins: [react()],
   build: {
     outDir: here("../dist"),

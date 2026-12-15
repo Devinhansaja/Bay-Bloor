@@ -1,6 +1,6 @@
 // Offers and events added in the admin panel. The shop shows each one between its start and end dates (Toronto time).
 const crypto = require("node:crypto");
-const { db } = require("./db.js");
+const { asArray, db } = require("./db.js");
 const { need } = require("./http.js");
 const { isPhoto } = require("./photos.js");
 const { validTags } = require("./categories.js");
@@ -12,20 +12,29 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const today = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Toronto" }).format(new Date());
 
 const toPromo = (r) => ({
-  id: r.id, kind: r.kind, title: r.title, details: r.details, starts: r.starts, ends: r.ends,
-  photo: r.photo, link: r.link, button: r.button, visible: Boolean(r.visible), products: JSON.parse(r.products || "[]"),
+  id: r.id, kind: r.kind, title: r.title, details: r.details ?? "", starts: r.starts ?? "", ends: r.ends ?? "",
+  photo: r.photo ?? "", link: r.link ?? "", button: r.button ?? "", visible: Boolean(r.visible), products: asArray(r.products),
 });
+
+const byCreatedDesc = (a, b) => (b.created_at ?? 0) - (a.created_at ?? 0);
 
 /** What the shop shows now: visible, already started and not yet ended. */
 async function livePromos() {
   if (!db) return [];
   const now = today();
-  const rows = await db.all(`SELECT * FROM promos WHERE visible = 1 AND (starts = '' OR starts <= ?) AND (ends = '' OR ends >= ?)
-    ORDER BY created_at DESC`, now, now);
-  return rows.map(toPromo).map(({ visible, ...p }) => p);
+  const snap = await db.collection("promos").get();
+  return snap.docs
+    .map((d) => ({ id: d.id, ...d.data() }))
+    .filter((r) => Boolean(r.visible) && (!r.starts || r.starts <= now) && (!r.ends || r.ends >= now))
+    .sort(byCreatedDesc)
+    .map(toPromo)
+    .map(({ visible, ...p }) => p);
 }
 
-const allPromos = async () => (await db.all("SELECT * FROM promos ORDER BY created_at DESC")).map(toPromo);
+async function allPromos() {
+  const snap = await db.collection("promos").get();
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(byCreatedDesc).map(toPromo);
+}
 
 function realDate(text) {
   if (text === "") return true;
@@ -52,33 +61,45 @@ async function cleanPromo(b) {
   const link = text(b.link, 40);
   const [type, target] = link.split(":");
   if (type === "collection") need(target === "all" || (await validTags()).has(target), "Choose a collection for the button.");
-  else if (type === "product") need(/^\w{1,20}$/.test(target) && await db.one("SELECT id FROM products WHERE id = ?", target), "Choose a product for the button.");
-  else need(link === "", "Choose where the button goes.");
+  else if (type === "product") {
+    const exists = /^\w{1,20}$/.test(target) && (await db.collection("products").doc(target).get()).exists;
+    need(exists, "Choose a product for the button.");
+  } else need(link === "", "Choose where the button goes.");
 
   // The products the offer is for. They show with the offer in the shop.
   const products = [];
   for (const id of Array.isArray(b.products) ? b.products.slice(0, 60) : []) {
-    need(typeof id === "string" && /^\w{1,20}$/.test(id) && await db.one("SELECT id FROM products WHERE id = ?", id), "One of the chosen items no longer exists. Please choose the items again.");
+    const valid = typeof id === "string" && /^\w{1,20}$/.test(id) && (await db.collection("products").doc(id).get()).exists;
+    need(valid, "One of the chosen items no longer exists. Please choose the items again.");
     if (!products.includes(id)) products.push(id);
   }
 
   return {
-    products: JSON.stringify(products), kind: b.kind, title, details: text(b.details, 600), starts, ends, photo, link,
-    button: link ? text(b.button, 30) : "", visible: b.visible === false ? 0 : 1,
+    products, kind: b.kind, title, details: text(b.details, 600), starts, ends, photo, link,
+    button: link ? text(b.button, 30) : "", visible: b.visible !== false,
   };
 }
 
 async function addPromo(values) {
   const id = `p${crypto.randomBytes(4).toString("hex")}`;
-  await db.run(`INSERT INTO promos (id, kind, title, details, starts, ends, photo, link, button, visible, created_at, products)
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, id, values.kind, values.title, values.details, values.starts, values.ends,
-  values.photo, values.link, values.button, values.visible, Date.now(), values.products);
+  await db.collection("promos").doc(id).set({ ...values, created_at: Date.now() });
   return id;
 }
 
-const updatePromo = (id, v) => db.run(`UPDATE promos SET kind = ?, title = ?, details = ?, starts = ?, ends = ?, photo = ?, link = ?,
-  button = ?, visible = ?, products = ? WHERE id = ?`, v.kind, v.title, v.details, v.starts, v.ends, v.photo, v.link, v.button, v.visible, v.products, id);
+async function updatePromo(id, v) {
+  const ref = db.collection("promos").doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) return 0;
+  await ref.update(v);
+  return 1;
+}
 
-const deletePromo = (id) => db.run("DELETE FROM promos WHERE id = ?", id);
+async function deletePromo(id) {
+  const ref = db.collection("promos").doc(id);
+  const snap = await ref.get();
+  if (!snap.exists) return 0;
+  await ref.delete();
+  return 1;
+}
 
 module.exports = { today, livePromos, allPromos, cleanPromo, addPromo, updatePromo, deletePromo };

@@ -7,6 +7,7 @@ import "../styles/theme.css";
 import "../styles/christmas.css";
 import "../styles/classic.css";
 import ErrorBoundary from "../shared/ErrorBoundary.jsx";
+import "../shared/firebase.js";
 import App from "./App.jsx";
 import { ShopProvider } from "./ShopContext.jsx";
 
