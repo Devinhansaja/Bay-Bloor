@@ -19,5 +19,8 @@ export function useGallery() {
 
 /* The Gallery page opens from the menu, the slideshow and links to /#gallery. */
 const listeners = new Set();
+const closeListeners = new Set();
 export const onOpenGallery = (fn) => { listeners.add(fn); return () => listeners.delete(fn); };
 export const openGallery = (start = null) => listeners.forEach((fn) => fn(start));
+export const onCloseGallery = (fn) => { closeListeners.add(fn); return () => closeListeners.delete(fn); };
+export const closeGallery = () => closeListeners.forEach((fn) => fn());
