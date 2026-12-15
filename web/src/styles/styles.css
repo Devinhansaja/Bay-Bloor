@@ -347,6 +347,9 @@ body:has(dialog[open]) { overflow: hidden; }
 .qv-price s { color: var(--muted); font-size: 17px; margin-left: 10px; }
 #qvDesc { color: var(--muted); font-size: 14px; }
 .qv-info h4 { font-size: 12px; text-transform: uppercase; letter-spacing: .08em; margin-block: 22px 10px; }
+.qv-info h4.qv-photos-label { margin-block: 10px 8px; }
+.qv-info .thumbs + .qv-price { margin-top: 16px; }
+#qvDesc { margin-top: 18px; }
 .qv-meta { color: var(--muted); font-size: 13px; margin-bottom: 10px; }
 .qv-meta:empty { display: none; }
 .sizes { display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px; }
@@ -357,7 +360,7 @@ body:has(dialog[open]) { overflow: hidden; }
 .thumbs { display: flex; gap: 8px; overflow-x: auto; padding-block: 5px; }
 .thumbs img { object-position: 50% 0; }
 .thumbs button { flex: 0 0 72px; height: 88px;border-radius: 8px; overflow: hidden; border: 1px solid transparent; transition: translate .2s; }
-.thumbs button:hover { translate: 0 -4px; border-color: var(--ink); }
+.thumbs button:hover, .thumbs button.active { translate: 0 -4px; border-color: var(--ink); }
 .thumbs img { width: 100%; height: 100%; object-fit: cover; }
 .qv-stage { position: relative; overflow: hidden;background: #f4f1ec; display: grid; place-items: center; min-height: 460px; }
 .qv-stage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; transition: opacity .3s, translate .3s; }

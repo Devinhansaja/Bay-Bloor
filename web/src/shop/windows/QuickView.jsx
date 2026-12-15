@@ -22,7 +22,7 @@ function details(p) {
 }
 
 /** The words and options. It starts fresh for each product. */
-function ProductInfo({ product: p, image, onPhoto }) {
+function ProductInfo({ product: p, image, activePhoto, onPhoto }) {
   const { products, addToCart, askPrice, openProduct } = useShop();
   const colours = coloursOf(p);
   const [size, setSize] = useState(p.sizes.length ? onlyOption(p.sizes) : NO_SIZE);
@@ -48,9 +48,20 @@ function ProductInfo({ product: p, image, onPhoto }) {
   return (
     <div className="qv-info">
       <h2 id="qvName">{p.name}</h2>
+      {gallery && (
+        <>
+          <h4 className="qv-photos-label">Photos</h4>
+          <div className="thumbs">
+            {p.photos.map((photo, i) => (
+              <button key={photo} className={cx(photo === activePhoto && "active")} aria-label={`Photo ${i + 1}`} onClick={() => onPhoto(photo)}>
+                <img src={photoUrl(photo)} alt="" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <p className="qv-price"><Price product={p} /></p>
       <p className="qv-meta">{details(p)}</p>
-      <p id="qvDesc">{p.desc}</p>
       <h4>{p.sizes.length > 1 ? "Select Size" : "Size"}</h4>
       <div className="sizes">
         {p.sizes.length ? <Choices options={p.sizes} selected={size} onChoose={setSize} /> : <span>{sizeHelp}</span>}
@@ -64,16 +75,17 @@ function ProductInfo({ product: p, image, onPhoto }) {
       <button className="add-round" id="qvAdd" disabled={soldOut} aria-label={ask ? "Ask for the price by email" : undefined} onClick={onAdd}>
         {soldOut ? "SOLD OUT" : ask ? "ASK" : "ADD"}
       </button>
-      <h4>{gallery ? "Photos" : "You May Also Like"}</h4>
-      <div className="thumbs">
-        {gallery
-          ? p.photos.map((photo, i) => (
-            <button key={photo} aria-label={`Photo ${i + 1}`} onClick={() => onPhoto(photo)}><img src={photoUrl(photo)} alt="" /></button>
-          ))
-          : similar.map((o) => (
-            <button key={o.id} aria-label={`View ${o.name}`} onClick={() => openProduct(o.id)}><img src={photoUrl(photoOf(o))} alt="" /></button>
-          ))}
-      </div>
+      {p.desc && <p id="qvDesc">{p.desc}</p>}
+      {!gallery && similar.length > 0 && (
+        <>
+          <h4>You May Also Like</h4>
+          <div className="thumbs">
+            {similar.map((o) => (
+              <button key={o.id} aria-label={`View ${o.name}`} onClick={() => openProduct(o.id)}><img src={photoUrl(photoOf(o))} alt="" /></button>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -106,7 +118,7 @@ export default function QuickView() {
       <button className="icon-btn close" aria-label="Close" onClick={closeProduct}><Icon name="close" /></button>
       {product && (
         <>
-          <ProductInfo key={quick.visit} product={product} image={image}
+          <ProductInfo key={quick.visit} product={product} image={image} activePhoto={photo}
             onPhoto={(next) => setPicked({ visit: quick.visit, photo: next })} />
           <div className="qv-stage">
             <Photo photo={photo} name={product.name} image={image} />
