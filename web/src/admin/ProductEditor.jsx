@@ -6,11 +6,14 @@ import { api } from "./api.js";
 import { shrinkPhoto } from "./shrinkPhoto.js";
 
 const without = (list, index) => list.filter((_, i) => i !== index);
+const PRESET_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "3XL", "One Size"];
+
+const Req = () => <span className="req-tag" aria-label="required">* Required</span>;
+const Opt = () => <span className="opt-tag">(Optional)</span>;
 
 const startValues = (p) => ({
   name: p?.name || "",
   tagNo: p?.tagNo || "",
-  sizes: p?.sizes.join(", ") || "",
   price: p?.price ? p.price.toFixed(2) : "",
   qty: String(p?.qty ?? ""),
   shipping: p && p.shipping !== null ? p.shipping.toFixed(2) : "",
@@ -22,7 +25,7 @@ const startValues = (p) => ({
   visible: p ? p.visible : true,
 });
 
-function addColours(list, text) {
+function addItems(list, text) {
   const result = [...list];
   for (const name of text.split(",").map((c) => c.trim()).filter(Boolean)) {
     if (!result.some((c) => c.toLowerCase() === name.toLowerCase())) result.push(name);
@@ -30,15 +33,65 @@ function addColours(list, text) {
   return result;
 }
 
+function Sizes({ sizes, setSizes, text, setText }) {
+  const input = useRef(null);
+  const has = (size) => sizes.some((s) => s.toLowerCase() === size.toLowerCase());
+  const toggle = (size) => {
+    if (has(size)) setSizes(sizes.filter((s) => s.toLowerCase() !== size.toLowerCase()));
+    else setSizes([...sizes, size]);
+  };
+  const customSizes = sizes.filter((s) => !PRESET_SIZES.some((p) => p.toLowerCase() === s.toLowerCase()));
+  const add = () => {
+    setSizes(addItems(sizes, text));
+    setText("");
+  };
+
+  return (
+    <fieldset>
+      <legend><span className="field-head">Sizes <Opt /></span></legend>
+      <div className="size-picks" role="group" aria-label="Standard sizes">
+        {PRESET_SIZES.map((size) => {
+          const active = has(size);
+          return (
+            <button key={size} type="button" className={cx("size-pick", active && "on")} aria-pressed={active} onClick={() => toggle(size)}>
+              {size}
+            </button>
+          );
+        })}
+      </div>
+      {customSizes.length > 0 && (
+        <div className="chips">
+          {customSizes.map((size) => (
+            <span key={size} className="chip">
+              {size}
+              <button type="button" aria-label={`Remove ${size}`} onClick={() => setSizes(sizes.filter((s) => s !== size))}>✕</button>
+            </span>
+          ))}
+        </div>
+      )}
+      <div className="add-row">
+        <input ref={input} maxLength="40" placeholder="Custom size (e.g. 42 or Waist 34&quot;)" aria-label="Custom size"
+          value={text} onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
+            e.preventDefault();
+            add();
+          }} />
+        <button type="button" className="btn light" onClick={() => { add(); input.current.focus(); }}>Add Size</button>
+      </div>
+    </fieldset>
+  );
+}
+
 function Colours({ colours, setColours, text, setText }) {
   const input = useRef(null);
   const add = () => {
-    setColours(addColours(colours, text));
+    setColours(addItems(colours, text));
     setText("");
   };
   return (
     <fieldset>
-      <legend>Colours</legend>
+      <legend><span className="field-head">Colours <Opt /></span></legend>
       <div className="chips">
         {colours.map((colour, i) => (
           <span key={colour} className="chip">
@@ -64,8 +117,8 @@ function Photos({ photos, setPhotos, max, uploading, onUpload }) {
   const off = photos.length >= max || uploading;
   return (
     <fieldset>
-      <legend>Photos: {photos.length} of {max}</legend>
-      <p className="hint">Up to {max} photos. Click ★ on a photo to make it the main photo. The main photo shows first in the shop.</p>
+      <legend><span className="field-head">Photos: {photos.length} of {max} <Req /></span></legend>
+      <p className="hint">At least 1 photo is required (up to {max}). Click ★ on a photo to make it the main photo. The main photo shows first in the shop.</p>
       <div className="photos">
         {photos.map((photo, i) => (
           <div key={photo} className={cx("photo", i === 0 && "main")}>
@@ -99,18 +152,22 @@ function PriceDrop({ values, setValues, savedPrice }) {
   }));
   return (
     <fieldset className={dropped && !values.showWas ? "price-drop new" : "price-drop"}>
-      <legend>Price drop</legend>
-      {dropped && <p className="hint">The price is lower than before (CAD {savedPrice.toFixed(2)}). Choose how the shop shows it.</p>}
+      <legend><span className="field-head">Price drop <Opt /></span></legend>
+      {dropped && <p className="hint">The price is lower than before (CA$ {savedPrice.toFixed(2)}). Choose how the shop shows it.</p>}
       <label className="check"><input type="radio" name="priceDrop" checked={!values.showWas} onChange={() => choose(false)} /> Show the new price only</label>
       <label className="check"><input type="radio" name="priceDrop" checked={values.showWas} onChange={() => choose(true)} /> Show the old price crossed out, then the new price</label>
       {values.showWas && (
-        <label>Old price (CAD)
-          <input type="number" min="0.5" max="100000" step="0.01" required value={values.was}
-            onChange={(e) => setValues((v) => ({ ...v, was: e.target.value }))} placeholder="Higher than the new price" />
+        <label>
+          <span className="field-head">Old price (CAD) <Req /></span>
+          <div className="prefix-input">
+            <span>CA$</span>
+            <input type="number" min="0.5" max="100000" step="0.01" required value={values.was}
+              onChange={(e) => setValues((v) => ({ ...v, was: e.target.value }))} placeholder="Higher than the new price" />
+          </div>
         </label>
       )}
       {values.showWas && Number(values.was) > price && price > 0 && (
-        <p className="hint">The shop shows: <s>CAD {Number(values.was).toFixed(2)}</s> <b>CAD {price.toFixed(2)}</b></p>
+        <p className="hint">The shop shows: <s>CA$ {Number(values.was).toFixed(2)}</s> <b>CA$ {price.toFixed(2)}</b></p>
       )}
     </fieldset>
   );
@@ -168,6 +225,8 @@ function NewCategory({ categories, refresh, onAdded }) {
 /** `product` is null when adding a new one. */
 export default function ProductEditor({ product, categories, maxPhotos, maxPhotoBytes, onClose, onSaved, refresh }) {
   const [values, setValues] = useState(() => startValues(product));
+  const [sizes, setSizes] = useState(product?.sizes || []);
+  const [sizeText, setSizeText] = useState("");
   const [colours, setColours] = useState(product?.colours || []);
   const [colourText, setColourText] = useState("");
   const [photos, setPhotos] = useState(product?.photos || []);
@@ -200,11 +259,14 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
 
   async function onSubmit(e) {
     e.preventDefault();
-    const { qty, sizes, showWas, was, ...rest } = values;
-    const allColours = addColours(colours, colourText); // include a colour that was typed but not added yet
+    const { qty, showWas, was, ...rest } = values;
+    const allSizes = addItems(sizes, sizeText); // include a custom size typed but not added yet
+    const allColours = addItems(colours, colourText); // include a colour typed but not added yet
+    setSizes(allSizes);
+    setSizeText("");
     setColours(allColours);
     setColourText("");
-    const body = { ...rest, sizes: sizes.split(","), colours: allColours, photos, was: showWas ? was : "" };
+    const body = { ...rest, sizes: allSizes, colours: allColours, photos, was: showWas ? was : "" };
     // Send the quantity only if it was changed, so a sale made meanwhile is kept.
     if (!product || qty !== String(product.qty ?? "")) body.qty = qty;
     setSaving(true);
@@ -238,25 +300,48 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
           <h2 id="editorTitle">{product ? "Edit Product" : "Add Product"}</h2>
           <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
         </header>
+        <label>
+          <span className="field-head">Item name <Req /></span>
+          <input {...field("name")} required maxLength="120" />
+        </label>
         <div className="two">
-          <label>Item name <input {...field("name")} required maxLength="120" /></label>
-          <label>Tag number <input {...field("tagNo")} maxLength="40" placeholder="20260801V" /></label>
-          <label>Sizes, separated by commas <input {...field("sizes")} placeholder="S, M, L" /></label>
-          <label>Price (CAD) <input {...field("price")} type="number" min="0.5" max="100000" step="0.01" placeholder="Contact for price" /></label>
-          <label>Quantity in stock <input {...field("qty")} type="number" min="0" max="100000" step="1" placeholder="Not counted" /></label>
-          <label>Shipping cost for each piece (CAD) <input {...field("shipping")} type="number" min="0" max="1000" step="0.01" placeholder="Use store delivery fee" /></label>
+          <label>
+            <span className="field-head">Price (CAD) <Req /></span>
+            <div className="prefix-input">
+              <span>CA$</span>
+              <input {...field("price")} type="number" min="0.5" max="100000" step="0.01" required placeholder="0.00" />
+            </div>
+          </label>
+          <label>
+            <span className="field-head">Quantity in stock <Req /></span>
+            <input {...field("qty")} type="number" min="0" max="100000" step="1" required placeholder="e.g. 10" />
+          </label>
+          <label>
+            <span className="field-head">Shipping cost per piece (CAD) <Opt /></span>
+            <div className="prefix-input">
+              <span>CA$</span>
+              <input {...field("shipping")} type="number" min="0" max="1000" step="0.01" placeholder="Use store delivery fee" />
+            </div>
+          </label>
+          <label>
+            <span className="field-head">Tag number <Opt /></span>
+            <input {...field("tagNo")} maxLength="40" placeholder="20260801V" />
+          </label>
         </div>
+        <Sizes sizes={sizes} setSizes={setSizes} text={sizeText} setText={setSizeText} />
         <p className="hint">
-          Price empty: the shop shows “Contact us for price” and the item can't be added to the bag.
           Sizes empty: customers must type their preferred size and colour.
           Quantity covers all sizes and colours together, and goes down when an order is paid online.
           Enter 0 for sold out, or 0 shipping for free delivery.
         </p>
         <PriceDrop values={values} setValues={setValues} savedPrice={product?.price || 0} />
-        <label>Description <textarea {...field("desc")} rows="3" maxLength="1000" /></label>
+        <label>
+          <span className="field-head">Description <Opt /></span>
+          <textarea {...field("desc")} rows="3" maxLength="1000" />
+        </label>
         <Colours colours={colours} setColours={setColours} text={colourText} setText={setColourText} />
         <fieldset>
-          <legend>Categories</legend>
+          <legend><span className="field-head">Categories <Opt /></span></legend>
           <label className="check featured-check">
             <input type="checkbox" checked={values.tags.includes("featured")} onChange={() => toggleTag("featured")} />
             Featured (shown first in the shop)

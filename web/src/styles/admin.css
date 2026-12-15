@@ -242,8 +242,17 @@ dialog[open]::backdrop { animation: fade .3s; }
 /* Payment methods (Settings) and paying by hand (Orders) */
 .methods-form .method-box { display: grid; gap: 10px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; }
 .prefix-input { display: flex; align-items: stretch; }
-.prefix-input > span { display: grid; place-items: center; padding-inline: 10px; border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; color: var(--muted); font-size: 13px; }
+.prefix-input > span { display: grid; place-items: center; padding-inline: 11px; border: 1px solid var(--line); border-right: 0; border-radius: 8px 0 0 8px; background: var(--bg); color: var(--gold); font-size: 13px; font-weight: 600; white-space: nowrap; }
 .prefix-input input { flex: 1; min-width: 0; border-radius: 0 8px 8px 0; }
+
+/* Required / optional field labels and size selector */
+.field-head { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 6px; }
+.req-tag { font-size: 11px; font-weight: 700; color: var(--red); }
+.opt-tag { font-size: 11px; font-weight: 400; color: var(--muted); }
+.size-picks { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.size-pick { min-width: 46px; padding: 7px 13px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font-size: 13px; font-weight: 500; transition: background .15s, border-color .15s, color .15s; }
+.size-pick:hover { border-color: var(--gold); }
+.size-pick.on { background: var(--gold); border-color: var(--gold); color: #12100e; font-weight: 700; }
 .paid-by-hand { margin-bottom: 18px; padding: 14px 16px; border: 1px solid var(--gold); border-radius: 12px; }
 .paid-by-hand h3 { margin-top: 0; }
 .paid-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }

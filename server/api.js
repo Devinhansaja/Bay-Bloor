@@ -3,7 +3,7 @@
 // and send back the { status, body, headers } returned here.
 const crypto = require("node:crypto");
 const { CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
-const { db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
+const { asArray, commitBatch, db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const {
   cancelUnpaid, cleanMethods, methodSwitches, createCheckout, createManualOrder, handleWebhook, markPaidByHand, methodsFor, paymentChecklist,
@@ -15,7 +15,7 @@ const {
   addGalleryPhoto, allGallery, cleanGalleryPhoto, deleteGalleryPhoto, liveGallery, moveGalleryPhoto, updateGalleryPhoto,
 } = require("./gallery.js");
 const { addPromo, allPromos, cleanPromo, deletePromo, livePromos, today, updatePromo } = require("./promos.js");
-const { MAX_PHOTOS, addProduct, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
+const { MAX_PHOTOS, addProduct, allProductRows, cleanProduct, shopProducts, toProduct, updateProduct } = require("./products.js");
 
 const STATUSES = ["new", "processing", "shipped", "completed", "cancelled"];
 const COOKIE = "bb_admin";
@@ -27,7 +27,7 @@ const reply = (body, headers = {}) => ({ status: 200, body, headers });
 async function readJson(req) {
   need((req.header("content-type") || "").startsWith("application/json"), "Expected JSON.", 415);
   const text = (await req.readBody(200_000)).toString("utf8");
-  need(!text.includes("\\u0000"), "Invalid request."); // Postgres can't save this character
+  need(!text.includes("\\u0000"), "Invalid request.");
   let data = null;
   try { data = JSON.parse(text); } catch { /* handled below */ }
   need(data && typeof data === "object" && !Array.isArray(data), "Invalid request.");
@@ -37,15 +37,19 @@ async function readJson(req) {
 // Changes must come from the shop's own pages, not from another website.
 const sameOrigin = (req) => need(req.isOwnSite(req.header("origin")), "Request blocked: wrong website address. Check PUBLIC_URL.", 403);
 
-/** Counts attempts in the database, so the limit holds even when several copies of the server are running. */
+/** Counts attempts in Firestore, so the limit holds even when several copies of the server are running. */
 async function limit(name, req, max, ms) {
   const now = Date.now();
   const id = crypto.createHash("sha256").update(`${name}:${req.ip}`).digest("hex"); // the address itself isn't saved
-  const { used } = await db.one(`INSERT INTO limits (id, used, resets_at) VALUES (?, 1, ?)
-    ON CONFLICT (id) DO UPDATE SET
-      used = CASE WHEN limits.resets_at <= ? THEN 1 ELSE limits.used + 1 END,
-      resets_at = CASE WHEN limits.resets_at <= ? THEN excluded.resets_at ELSE limits.resets_at END
-    RETURNING used`, id, now + ms, now, now);
+  const ref = db.collection("limits").doc(id);
+  const used = await db.runTransaction(async (tx) => {
+    const snap = await tx.get(ref);
+    const expired = !snap.exists || (snap.data().resets_at ?? 0) <= now;
+    const nextUsed = expired ? 1 : (snap.data().used ?? 0) + 1;
+    const resetsAt = expired ? now + ms : snap.data().resets_at;
+    tx.set(ref, { used: nextUsed, resets_at: resetsAt });
+    return nextUsed;
+  });
   need(used <= max, "Too many attempts. Please wait a few minutes and try again.", 429);
 }
 
@@ -58,38 +62,64 @@ async function signIn(req) {
   await limit("login", req, 8, 15 * MINUTE);
   need(await hasPassword(), CLOUD
     ? "No admin password yet. Add ADMIN_PASSWORD (10 or more characters) in Vercel, then redeploy."
-    : "No admin password yet. Close the server and run start.bat to set one.", 403);
+    : "No admin password yet. Run: node server/set-password.js", 403);
   const { password } = await readJson(req);
   need(typeof password === "string" && password.length <= 200 && (await checkPassword(password)), "Wrong password.", 401);
 
   const now = Date.now();
-  await db.run("DELETE FROM sessions WHERE expires < ?", now);
-  await db.run("DELETE FROM limits WHERE resets_at < ?", now);
+  const [expiredSessions, expiredLimits] = await Promise.all([
+    db.collection("sessions").where("expires", "<", now).select().get(),
+    db.collection("limits").where("resets_at", "<", now).select().get(),
+  ]);
+  const deletes = [...expiredSessions.docs, ...expiredLimits.docs].map((d) => (b) => b.delete(d.ref));
+  if (deletes.length) await commitBatch(deletes);
+
   const token = crypto.randomBytes(32).toString("base64url");
-  await db.run("INSERT INTO sessions (token_hash, expires) VALUES (?, ?)", hashToken(token), now + SESSION_MS);
+  await db.collection("sessions").doc(hashToken(token)).set({ expires: now + SESSION_MS });
   return reply({ ok: true }, cookie(req, token, SESSION_MS / 1000));
 }
 
 async function requireAdmin(req) {
   const token = getToken(req);
-  const session = token && await db.one("SELECT expires FROM sessions WHERE token_hash = ? AND expires > ?", hashToken(token), Date.now());
-  need(session, "Please sign in.", 401);
+  const snap = token ? await db.collection("sessions").doc(hashToken(token)).get() : null;
+  need(snap?.exists && snap.data().expires > Date.now(), "Please sign in.", 401);
+}
+
+function parseAddress(address) {
+  if (!address) return {};
+  if (typeof address === "string") {
+    try { return JSON.parse(address); } catch { return {}; }
+  }
+  return address;
 }
 
 async function adminData(req) {
-  const settings = await getSettings();
-  const orders = await db.all("SELECT * FROM orders ORDER BY created_at DESC LIMIT 500");
-  const products = await db.all("SELECT * FROM products ORDER BY sort, id");
-  const promos = await allPromos();
+  const [settings, ordersSnap, products, promos, categories, gallery, paidSnap] = await Promise.all([
+    getSettings(),
+    db.collection("orders").orderBy("created_at", "desc").limit(500).get(),
+    allProductRows(),
+    allPromos(),
+    allCategories(),
+    allGallery(),
+    db.collection("orders").where("payment", "==", "paid").get(),
+  ]);
+
+  const orders = ordersSnap.docs.map((d) => ({ id: d.id, ...d.data() }));
   // A pay-later order saved before the delivery fee was set has no total yet: its items still count.
-  const stats = await db.one(`SELECT COUNT(*) AS paid, COALESCE(SUM(COALESCE(total, subtotal)), 0) AS revenue,
-    COALESCE(SUM(CASE WHEN status = 'new' THEN 1 ELSE 0 END), 0) AS fresh FROM orders
-    WHERE payment = 'paid' AND (live = ? OR method <> 'card')`, LIVE ? 1 : 0);
+  const stats = { paid: 0, revenue: 0, fresh: 0 };
+  for (const doc of paidSnap.docs) {
+    const o = doc.data();
+    if (Boolean(o.live) !== LIVE && o.method === "card") continue;
+    stats.paid += 1;
+    stats.revenue += o.total ?? o.subtotal ?? 0;
+    if (o.status === "new") stats.fresh += 1;
+  }
+
   return {
-    stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories: await allCategories(), statuses: STATUSES,
-    orders: orders.map((o) => ({ ...o, items: JSON.parse(o.items), address: o.address ? JSON.parse(o.address) : {} })),
+    stats, maxPhotos: MAX_PHOTOS, maxPhotoBytes: MAX_BYTES, categories, statuses: STATUSES,
+    orders: orders.map((o) => ({ ...o, items: asArray(o.items), address: parseAddress(o.address) })),
     products: products.map(toProduct),
-    promos, today: today(), gallery: await allGallery(),
+    promos, today: today(), gallery,
     settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
     methods: {
       etransfer: methodSwitches(settings).etransfer === true, paypal: methodSwitches(settings).paypal === true, later: methodSwitches(settings).later === true,
@@ -106,11 +136,11 @@ async function saveSettings(b) {
   const cents = b.shipping === "" || b.shipping === null ? NaN : Math.round(Number(b.shipping) * 100);
   need(Number.isSafeInteger(cents) && cents >= 0 && cents <= 100_000, "Enter a delivery fee from CAD 0 to CAD 1,000.");
   need(b.tax === "none" || b.tax === "stripe", "Choose a tax option.");
-  await db.transaction(async (t) => {
-    await setSetting("shipping_cents", cents, t);
-    await setSetting("tax_mode", b.tax, t);
-    await setSetting("payments_on", b.on === true, t);
-  });
+  const batch = db.batch();
+  await setSetting("shipping_cents", cents, batch);
+  await setSetting("tax_mode", b.tax, batch);
+  await setSetting("payments_on", b.on === true, batch);
+  await batch.commit();
 }
 
 async function admin(req, route) {
@@ -120,7 +150,8 @@ async function admin(req, route) {
   await requireAdmin(req);
 
   if (route === "/logout" && method === "POST") {
-    await db.run("DELETE FROM sessions WHERE token_hash = ?", hashToken(getToken(req)));
+    const token = getToken(req);
+    if (token) await db.collection("sessions").doc(hashToken(token)).delete();
     return reply({ ok: true }, cookie(req, "", 0));
   }
   if (route === "/data" && method === "GET") return reply(await adminData(req));
@@ -130,9 +161,9 @@ async function admin(req, route) {
   }
   if (route === "/methods" && method === "PUT") {
     const saved = cleanMethods(await readJson(req));
-    await db.transaction(async (t) => {
-      for (const [key, value] of Object.entries(saved)) await setSetting(key, value, t);
-    });
+    const batch = db.batch();
+    for (const [key, value] of Object.entries(saved)) await setSetting(key, value, batch);
+    await batch.commit();
     return reply({ ok: true });
   }
   if (route === "/upload" && method === "POST") return reply({ path: await savePhoto(await req.readBody(MAX_BYTES)) });
@@ -144,7 +175,10 @@ async function admin(req, route) {
     if (payment === "paid") { await markPaidByHand(order); return reply({ ok: true }); }
     if (payment === "expired") { await cancelUnpaid(order); return reply({ ok: true }); }
     need(STATUSES.includes(status), "Unknown order status.");
-    need(await db.run("UPDATE orders SET status = ? WHERE id = ?", status, order), "Order not found.", 404);
+    const ref = db.collection("orders").doc(order);
+    const snap = await ref.get();
+    need(snap.exists, "Order not found.", 404);
+    await ref.update({ status });
     return reply({ ok: true });
   }
 
@@ -156,8 +190,9 @@ async function admin(req, route) {
   const product = route.match(/^\/products\/(\w{1,20})$/)?.[1];
   if (product && method === "PUT") {
     const body = await readJson(req);
-    const old = await db.one("SELECT * FROM products WHERE id = ?", product);
-    need(old, "Product not found.", 404);
+    const snap = await db.collection("products").doc(product).get();
+    need(snap.exists, "Product not found.", 404);
+    const old = { id: snap.id, ...snap.data() };
     need(await updateProduct(product, await cleanProduct(body, old)), "Product not found.", 404);
     return reply({ ok: true });
   }
@@ -168,8 +203,9 @@ async function admin(req, route) {
     return reply({ ok: true });
   }
   if (category && method === "PUT") {
-    const old = await db.one("SELECT * FROM categories WHERE id = ?", category[1]);
-    need(old, "Category not found.", 404);
+    const snap = await db.collection("categories").doc(category[1]).get();
+    need(snap.exists, "Category not found.", 404);
+    const old = { id: snap.id, ...snap.data() };
     await updateCategory(old.id, await cleanCategory(await readJson(req), old));
     return reply({ ok: true });
   }
@@ -202,7 +238,10 @@ async function admin(req, route) {
     return reply({ ok: true });
   }
   if (product && method === "DELETE") {
-    need(await db.run("DELETE FROM products WHERE id = ?", product), "Product not found.", 404);
+    const ref = db.collection("products").doc(product);
+    const snap = await ref.get();
+    need(snap.exists, "Product not found.", 404);
+    await ref.delete();
     return reply({ ok: true });
   }
   throw new HttpError(404, "Not found.");
@@ -239,13 +278,13 @@ async function route(req) {
   const get = method === "GET" || method === "HEAD";
 
   if (!DATABASE_READY) {
-    // Online, before a database is connected: the shop works, with orders by email.
+    // Before Firebase Firestore is configured: the shop still shows starter products.
     if (path === "/api/products" && get) return reply(await shopProducts());
     if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
     if (path === "/api/promos" && get) return reply([]);
     if (path === "/api/gallery" && get) return reply([]);
     if (path === "/api/categories" && get) return reply(await allCategories(null));
-    throw new HttpError(503, "This isn't ready yet. Connect a database in Vercel, then redeploy.");
+    throw new HttpError(503, "Firebase Firestore is not connected yet. Add your service account key to .env (or Vercel) and restart.");
   }
   await ready();
 

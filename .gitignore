@@ -8,6 +8,8 @@ node_modules/
 dist/
 dist-static/
 *.log
+firebase-service-account.json
+*firebase-adminsdk*.json
 
 # Kept on this computer only
 .claude/
