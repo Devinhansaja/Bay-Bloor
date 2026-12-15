@@ -209,22 +209,6 @@
     "desc": "White short sleeve shirt for men."
   },
   {
-    "id": "477",
-    "name": "100% Cotton Men's Short Sleeve",
-    "price": 49.99,
-    "photos": [
-      "images/products/477-1.jpg"
-    ],
-    "sizes": [
-      "41",
-      "42"
-    ],
-    "tags": [
-      "men"
-    ],
-    "desc": "White short sleeve shirt in 100% cotton."
-  },
-  {
     "id": "555",
     "name": "Fitness & Yoga Body Suit with White Stripes",
     "price": 35.98,
