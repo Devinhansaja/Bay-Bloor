@@ -53,7 +53,7 @@ export default function App() {
       <Footer />
       <ChristmasEffects />
 
-      <QuickView />
+      <QuickView onBuyNow={() => setCheckoutOpen(true)} />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
       <CheckoutPage open={checkoutOpen} onClose={closeCheckout} onBackToBag={() => { setCheckoutOpen(false); setCartOpen(true); }} />
       <GalleryPage />
