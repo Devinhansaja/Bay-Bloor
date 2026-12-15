@@ -3,7 +3,7 @@ import Dialog from "../../shared/Dialog.jsx";
 import { cx, money, pad } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { NO_SIZE, coloursOf, hasPrice, photoOf, photoUrl } from "../catalogue.js";
+import { coloursOf, hasPrice, photoOf, photoUrl, sizesOf } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
 import Price from "../Price.jsx";
 
@@ -24,8 +24,9 @@ function details(p) {
 /** The words and options. It starts fresh for each product. */
 function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
   const { products, addToCart, askPrice, openProduct } = useShop();
+  const sizes = sizesOf(p);
   const colours = coloursOf(p);
-  const [size, setSize] = useState(p.sizes.length ? onlyOption(p.sizes) : NO_SIZE);
+  const [size, setSize] = useState(onlyOption(sizes));
   const [colour, setColour] = useState(onlyOption(colours));
   const soldOut = p.inStock === false;
   const ask = !soldOut && !hasPrice(p);
@@ -50,10 +51,6 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
     if (addToCart(p, { size, colour, image: image.current, silent: true })) onBuyNow?.();
   };
 
-  let sizeHelp = "Type your size and colour in your bag before you order.";
-  if (!hasPrice(p)) sizeHelp = "Ask us about sizes.";
-  else if (colours.length) sizeHelp = "Type your size in your bag before you order.";
-
   return (
     <div className="qv-info">
       <h2 id="qvName">{p.name}</h2>
@@ -71,9 +68,9 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
       )}
       <p className="qv-price"><Price product={p} /></p>
       <p className="qv-meta">{details(p)}</p>
-      <h4>{p.sizes.length > 1 ? "Select Size" : "Size"}</h4>
+      <h4>{sizes.length > 1 ? "Select Size" : "Size"}</h4>
       <div className="sizes">
-        {p.sizes.length ? <Choices options={p.sizes} selected={size} onChoose={setSize} /> : <span>{sizeHelp}</span>}
+        <Choices options={sizes} selected={size} onChoose={setSize} />
       </div>
       {colours.length > 0 && (
         <div>

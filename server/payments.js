@@ -52,18 +52,19 @@ async function checkBag(lines, note, settings) {
     need(row.qty !== 0, `${row.name} is sold out. Please remove it from your bag.`, 409);
     need(row.qty === null || wanted.get(row.id) <= row.qty, `Only ${row.qty} of ${row.name} left. Please change the quantity in your bag.`, 409);
 
-    const sizes = JSON.parse(row.sizes);
+    const parsedSizes = JSON.parse(row.sizes);
+    const sizes = parsedSizes.length ? parsedSizes : ["S", "M", "L", "XL", "XXL"];
     const colours = JSON.parse(row.colours);
     const colour = colours.length === 1 ? colours[0] : line.colour;
     need(!colours.length || colours.includes(colour), `Please choose a colour for ${row.name} again.`, 409);
-    if (!sizes.length) needsNote = true;
+    if (!parsedSizes.length && !sizes.includes(line.size)) needsNote = true;
     else need(sizes.includes(line.size), `Please choose a size for ${row.name} again.`, 409);
 
     if (row.shipping_cents === null) storeShipping = true;
     else ownShipping += row.shipping_cents * line.qty;
     subtotal += row.price_cents * line.qty;
     return {
-      id: row.id, name: row.name, size: sizes.length ? line.size : "See note", qty: line.qty, price: row.price_cents,
+      id: row.id, name: row.name, size: sizes.includes(line.size) ? line.size : "See note", qty: line.qty, price: row.price_cents,
       colour: colours.length ? colour : "", tagNo: row.tag_no,
     };
   });
