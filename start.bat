@@ -20,11 +20,11 @@ if not exist "dist\index.html" (
     exit /b 1
   )
 )
-node --disable-warning=ExperimentalWarning server/set-password.js --if-missing
+node server/set-password.js --if-missing
 if errorlevel 1 (
   pause
   exit /b 1
 )
 start "" http://localhost:3000
-node --disable-warning=ExperimentalWarning server/app.js
+node server/app.js
 pause

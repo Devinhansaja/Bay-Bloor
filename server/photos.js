@@ -14,7 +14,7 @@ const TYPES = [
 
 const LOCAL = /^images\/(products|uploads|site)\/[\w-]+\.(jpg|png|webp)$/;
 const ONLINE = /^https:\/\/[a-z0-9]+\.public\.blob\.vercel-storage\.com\/uploads\/[0-9a-f]{24}\.(jpg|png|webp)$/;
-const isPhoto = (p) => typeof p === "string" && (LOCAL.test(p) || (CLOUD && ONLINE.test(p)));
+const isPhoto = (p) => typeof p === "string" && (LOCAL.test(p) || ONLINE.test(p));
 
 /** Saves a photo and returns its path, or its web address when it's in Vercel Blob. */
 async function savePhoto(bytes) {

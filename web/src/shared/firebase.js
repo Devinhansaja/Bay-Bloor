@@ -1,8 +1,7 @@
-// Firebase Web SDK setup (Analytics + Firestore client) for the Bay & Bloor frontend.
+// Firebase Web SDK setup (Analytics) for the Bay & Bloor frontend.
 // Values come from VITE_FIREBASE_* variables in .env (or Vercel Environment Variables).
 import { initializeApp } from "firebase/app";
 import { getAnalytics, isSupported } from "firebase/analytics";
-import { getFirestore } from "firebase/firestore";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -17,7 +16,6 @@ const firebaseConfig = {
 const configured = Boolean(firebaseConfig.apiKey && firebaseConfig.projectId);
 
 export const app = configured ? initializeApp(firebaseConfig) : null;
-export const firestore = app ? getFirestore(app) : null;
 export const analytics = app && typeof window !== "undefined"
   ? isSupported().then((ok) => (ok ? getAnalytics(app) : null)).catch(() => null)
   : Promise.resolve(null);

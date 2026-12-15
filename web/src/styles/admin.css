@@ -176,7 +176,8 @@ legend { padding-inline: 6px; font-weight: 500; }
 .cat-row-move button { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; }
 .cat-row-move button:disabled { opacity: .3; cursor: default; }
 .cat-row .btn { padding: 7px 14px; }
-@media (max-width: 560px) { .cat-row.sub { margin-left: 16px; } .cat-row .btn { display: none; } }.photos { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
+@media (max-width: 560px) { .cat-row.sub { margin-left: 16px; } .cat-row .btn { display: none; } }
+.photos { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 12px; }
 .photo { position: relative; width: 92px; }
 .photo img { width: 92px; height: 116px; object-fit: cover; object-position: 50% 0; border-radius: 8px; border: 2px solid transparent; }
 .photo div { display: flex; justify-content: space-between; margin-top: 3px; font-size: 12px; }

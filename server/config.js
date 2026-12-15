@@ -48,7 +48,6 @@ module.exports = {
   FIREBASE_SERVICE_ACCOUNT_PATH, FIREBASE_SERVICE_ACCOUNT_JSON,
   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY,
   GOOGLE_APPLICATION_CREDENTIALS, FIREBASE_READY,
-  DATA: process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(ROOT, "data"),
   // On Vercel the admin password is an environment variable. On this computer, set-password.js saves it.
   ADMIN_PASSWORD: CLOUD ? process.env.ADMIN_PASSWORD || "" : "",
   BLOB_READY: CLOUD && !PREVIEW && Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN),
