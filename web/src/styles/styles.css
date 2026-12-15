@@ -298,7 +298,7 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .empty { padding: 40px; text-align: center; background: var(--sand); border-radius: 10px; color: var(--muted); }
 
 /* Features */
-.features { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--sand); border-radius: 10px; padding-block: 26px; margin-top: 40px; }
+.features { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--sand); border-radius: 10px; padding-block: 26px; margin-top: 40px; }
 .features li { display: flex; justify-content: center; align-items: center; gap: 18px; border-right: 1px solid var(--line); padding-inline: 12px; }
 .features li:last-child { border: 0; }
 .features svg { font-size: 30px; stroke-width: 1.2; }
@@ -428,7 +428,7 @@ body:has(dialog[open]) { overflow: hidden; }
   .dots { top: 90px; right: 12px; }
   .cats { grid-template-columns: 1fr 1fr; }
   .promos { grid-template-columns: 1fr; }
-  .features { grid-template-columns: 1fr 1fr; row-gap: 24px; }
+  .features { grid-template-columns: 1fr; row-gap: 20px; }
   .features li { justify-content: flex-start; border: 0; padding-inline: 20px; }
   .newsletter { grid-template-columns: 1fr; }
   .newsletter > img { height: 240px; }
