@@ -222,6 +222,7 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 @media (max-width: 700px) { .gallery-head-side .gallery-arrow { display: none; } }
 
 /* The Gallery page */
+.gallery-page { position: fixed; inset: var(--header-h, 66px) 0 0; z-index: 15; background: var(--bg); color: var(--ink); animation: rise .35s; }
 .gallery-grid { columns: 3 260px; column-gap: 14px; padding: 24px max(var(--pad), (100% - 1180px) / 2) 60px; }
 .gallery-note { margin-bottom: 16px; color: var(--muted); font-size: 14px; column-span: all; }
 .gallery-tile { position: relative; display: block; width: 100%; margin-bottom: 14px; overflow: hidden; border-radius: 12px; break-inside: avoid; animation: rise .5s calc(var(--i) * 60ms) both; }
@@ -229,13 +230,13 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .gallery-tile:hover img { scale: 1.04; }
 .gallery-tile span { position: absolute; inset: auto 0 0; padding: 30px 14px 12px; background: linear-gradient(transparent, rgb(0 0 0 / .6)); color: #fff; font-size: 14px; text-align: left; }
 .gallery-big { position: relative; display: grid; justify-items: center; gap: 14px; padding: 20px var(--pad) 40px; }
-.gallery-big img { max-width: 100%; max-height: calc(100dvh - 190px); object-fit: contain; border-radius: 12px; animation: rise .4s both; }
+.gallery-big img { max-width: 100%; max-height: calc(100dvh - var(--header-h, 66px) - 190px); object-fit: contain; border-radius: 12px; animation: rise .4s both; }
 .gallery-big figcaption { display: grid; gap: 4px; text-align: center; }
 .gallery-big strong { font: 500 24px / 1.2 var(--serif); }
 .gallery-big span, .gallery-big small { color: var(--muted); }
 .gallery-big .gallery-arrow.prev { left: 14px; }
 .gallery-big .gallery-arrow.next { right: 14px; }
-.gallery-big .gallery-arrow { position: absolute; z-index: 3; translate: 0 -50%; border: 0; background: rgb(255 255 255 / .85); color: #1a1208; top: calc((100dvh - 190px) / 2 + 20px); }
+.gallery-big .gallery-arrow { position: absolute; z-index: 3; translate: 0 -50%; border: 0; background: rgb(255 255 255 / .85); color: #1a1208; top: calc((100dvh - var(--header-h, 66px) - 190px) / 2 + 20px); }
 
 /* The newest offer pops up once */
 .promo-popup { width: min(760px, 94vw); padding: 0; overflow: hidden; border-radius: 22px; }

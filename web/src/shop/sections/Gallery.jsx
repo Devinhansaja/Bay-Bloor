@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from "react";
-import Dialog from "../../shared/Dialog.jsx";
 import { photoUrl } from "../../shared/format.js";
 import { useAutoplay, useSwipe } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
-import { onOpenGallery, openGallery, useGallery } from "../gallery.js";
+import { onCloseGallery, onOpenGallery, openGallery, useGallery } from "../gallery.js";
 
 /** The gallery photos on the home page: a row of small cards, the same size as the products, that moves along by itself. */
 export function GallerySlides() {
@@ -63,25 +62,40 @@ export function GalleryPage() {
   const photos = useGallery();
   const [open, setOpen] = useState(false);
   const [big, setBig] = useState(null); // the photo shown large, by its place in the list
+  const [headerH, setHeaderH] = useState(66);
   const swipe = useSwipe((by) => setBig((n) => (n + by + photos.length) % photos.length), 50);
 
   useEffect(() => onOpenGallery((start) => { setOpen(true); setBig(start); }), []);
+  useEffect(() => onCloseGallery(() => { setOpen(false); setBig(null); }), []);
   // A link to /#gallery opens the page.
   useEffect(() => { if (location.hash === "#gallery") setOpen(true); }, []);
   useEffect(() => {
-    if (big === null) return undefined;
+    if (!open) return undefined;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const header = document.getElementById("header");
+    const sync = () => header && setHeaderH(Math.round(header.getBoundingClientRect().height));
+    sync();
+    const watcher = header ? new ResizeObserver(sync) : null;
+    if (header) watcher.observe(header);
     const onKey = (e) => {
-      if (e.key === "ArrowRight") setBig((n) => (n + 1) % photos.length);
-      if (e.key === "ArrowLeft") setBig((n) => (n - 1 + photos.length) % photos.length);
+      if (e.key === "Escape") { setOpen(false); setBig(null); }
+      else if (big !== null && e.key === "ArrowRight") setBig((n) => (n + 1) % photos.length);
+      else if (big !== null && e.key === "ArrowLeft") setBig((n) => (n - 1 + photos.length) % photos.length);
     };
     addEventListener("keydown", onKey);
-    return () => removeEventListener("keydown", onKey);
-  }, [big, photos.length]);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      watcher?.disconnect();
+      removeEventListener("keydown", onKey);
+    };
+  }, [open, big, photos.length]);
 
   const close = () => { setOpen(false); setBig(null); };
+  if (!open) return null;
   const shown = big !== null ? photos[big] : null;
   return (
-    <Dialog open={open} onClose={close} closeOutside={false} className="checkout-page gallery-page" aria-labelledby="galleryPageTitle">
+    <section className="gallery-page" style={{ "--header-h": `${headerH}px` }} aria-labelledby="galleryPageTitle">
       <div className="co-scroll">
         <header className="co-head">
           {shown && <button type="button" className="co-back" onClick={() => setBig(null)}><Icon name="arrow" /> All designs</button>}
@@ -116,6 +130,6 @@ export function GalleryPage() {
           </div>
         )}
       </div>
-    </Dialog>
+    </section>
   );
 }

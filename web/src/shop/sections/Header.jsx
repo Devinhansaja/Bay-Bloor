@@ -4,13 +4,13 @@ import { useScrollFrame } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import ThemePicker from "../../shared/theme.jsx";
 import { PHONE_LINK } from "../catalogue.js";
-import { openGallery } from "../gallery.js";
+import { closeGallery, openGallery } from "../gallery.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
 
 export function Logo() {
   return (
-    <a href="#home" className="logo">
+    <a href="#home" className="logo" onClick={closeGallery}>
       <img src="/images/logo.png" alt="" /><span><b>Bay &amp; Bloor</b><small>Designers</small></span>
     </a>
   );
@@ -23,7 +23,7 @@ export default function Header({ onOpenCart }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [active, setActive] = useState("home");
-  const item = (key) => ({ className: active === key ? "active" : undefined, onClick: () => { setActive(key); setMenuOpen(false); } });
+  const item = (key) => ({ className: active === key ? "active" : undefined, onClick: () => { setActive(key); setMenuOpen(false); closeGallery(); } });
   useScrollFrame(() => setScrolled(scrollY > 10));
 
   const goToProducts = () => document.querySelector("#bestsellers").scrollIntoView();
@@ -34,13 +34,7 @@ export default function Header({ onOpenCart }) {
         onClick={() => setMenuOpen(!menuOpen)}><Icon name="menu" /></button>
       <Logo />
       <nav className="nav" id="nav" aria-label="Main">
-        {/* The owner's own designs have their own place under Home. They are for display only. */}
-        <div className="nav-group has-subs">
-          <a href="#home" {...item("home")}>Home</a>
-          <div className="nav-sub">
-            <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>Gallery</a>
-          </div>
-        </div>
+        <a href="#home" {...item("home")}>Home</a>
         {cats.mains.map((main) => {
           const subs = cats.subsOf(main.id);
           return (
@@ -54,17 +48,19 @@ export default function Header({ onOpenCart }) {
             </div>
           );
         })}
+        <a href="#gallery" className={active === "gallery" ? "active" : undefined}
+          onClick={(e) => { e.preventDefault(); setActive("gallery"); setMenuOpen(false); openGallery(); }}>Gallery</a>
         <a href="#contact" {...item("contact")}>Contact</a>
       </nav>
       <div className="header-actions">
-        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); setMenuOpen(false); goToProducts(); }}>
+        <form className="search" role="search" onSubmit={(e) => { e.preventDefault(); setMenuOpen(false); closeGallery(); goToProducts(); }}>
           <Icon name="search" />
           <input type="search" placeholder="Search for products..." aria-label="Search for products"
             value={query} onChange={(e) => setQuery(e.target.value)} />
         </form>
         <ThemePicker className="icon-btn" />
         <a className="icon-btn call" href={PHONE_LINK} aria-label="Call us"><Icon name="phone" /></a>
-        <button className="icon-btn" aria-label="Show wishlist" onClick={() => { setFilter("wishlist"); goToProducts(); }}>
+        <button className="icon-btn" aria-label="Show wishlist" onClick={() => { closeGallery(); setFilter("wishlist"); goToProducts(); }}>
           <Icon name="heart" /><Badge id="wishCount" count={wishlist.length} />
         </button>
         <button className="icon-btn" id="cartBtn" aria-label="Open shopping bag" onClick={onOpenCart}>

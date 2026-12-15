@@ -114,7 +114,7 @@ export default function Gallery({ data, refresh }) {
         <button className="btn" onClick={() => setEditing({ item: null })}>Add Photo</button>
       </header>
       <p className="hint promo-hint">
-        Your own designs, for display only. They show on the home page and under Home → Gallery in the menu,
+        Your own designs, for display only. They show on the home page and under Gallery in the menu,
         marked as not for sale. The arrows change the order.
       </p>
       <div className="cat-tree">
