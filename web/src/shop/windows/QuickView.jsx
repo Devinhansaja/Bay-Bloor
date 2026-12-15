@@ -118,13 +118,14 @@ function Photo({ photo, name, image }) {
 }
 
 export default function QuickView({ onBuyNow }) {
-  const { products, byId, quick, openProduct, closeProduct } = useShop();
+  const { byId, quick, closeProduct } = useShop();
   const image = useRef(null);
   const [picked, setPicked] = useState({ visit: 0, photo: "" });
   const product = byId.get(quick.id);
-  const index = products.indexOf(product);
-  const photo = product && (picked.visit === quick.visit ? picked.photo : photoOf(product));
-  const go = (step) => openProduct(products[(index + step + products.length) % products.length].id);
+  const photos = product ? (product.photos.length ? product.photos : [photoOf(product)]) : [];
+  const photo = product && (picked.visit === quick.visit ? picked.photo : photos[0]);
+  const photoIndex = Math.max(0, photos.indexOf(photo));
+  const go = (step) => setPicked({ visit: quick.visit, photo: photos[(photoIndex + step + photos.length) % photos.length] });
 
   return (
     <Dialog open={quick.open} onClose={closeProduct} className="modal quick" id="quick" aria-labelledby="qvName">
@@ -135,11 +136,13 @@ export default function QuickView({ onBuyNow }) {
             onPhoto={(next) => setPicked({ visit: quick.visit, photo: next })} onBuyNow={onBuyNow} />
           <div className="qv-stage">
             <Photo photo={photo} name={product.name} image={image} />
-            <div className="qv-nav">
-              <button aria-label="Previous product" onClick={() => go(-1)}>‹</button>
-              <span>{pad(index + 1)} / {pad(products.length)}</span>
-              <button aria-label="Next product" onClick={() => go(1)}>›</button>
-            </div>
+            {photos.length > 1 && (
+              <div className="qv-nav">
+                <button aria-label="Previous photo" onClick={() => go(-1)}>‹</button>
+                <span>{pad(photoIndex + 1)} / {pad(photos.length)}</span>
+                <button aria-label="Next photo" onClick={() => go(1)}>›</button>
+              </div>
+            )}
           </div>
         </>
       )}
