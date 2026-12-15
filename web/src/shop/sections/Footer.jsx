@@ -9,12 +9,11 @@ import { YEAR } from "../year.js";
 
 const Info = ({ icon, title, text }) => <><Icon name={icon} /><div><strong>{title}</strong><small>{text}</small></div></>;
 
-/** Address, phone and email. Used under the intro and above the details section. */
+/** Address and email. Used in the features strip. */
 export function ContactItems() {
   return (
     <>
       <li><Info icon="pin" title="Toronto, Canada" text="100 King Street" /></li>
-      <li><a href={PHONE_LINK}><Info icon="phone" title="Call Us" text={PHONE} /></a></li>
       <li><a href={`mailto:${EMAIL}`}><Info icon="mail" title="Email Us" text="We're happy to help" /></a></li>
     </>
   );
