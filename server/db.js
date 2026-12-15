@@ -3,6 +3,7 @@ const crypto = require("node:crypto");
 const config = require("./config.js");
 const { ADMIN_PASSWORD, CLOUD, DATABASE_READY } = config;
 const { OLD_COLLECTIONS, STARTER_CATEGORIES, convertTags } = require("./category-seed.js");
+const { STARTER_GALLERY } = require("./gallery-seed.js");
 const starterProducts = require("./starter-products.json");
 
 let db = null; // stays empty until Firebase Firestore credentials are configured
@@ -128,12 +129,27 @@ async function addStarterCategories() {
   await setSetting("categories_seeded", true);
 }
 
+async function addStarterGallery() {
+  const existing = new Set((await db.collection("gallery").select().get()).docs.map((d) => d.id));
+  const now = Date.now();
+  const ops = [];
+  for (const [i, g] of STARTER_GALLERY.entries()) {
+    if (existing.has(g.id)) continue;
+    const ref = db.collection("gallery").doc(g.id);
+    ops.push((b) => b.set(ref, {
+      photo: g.photo, title: g.title, details: g.details, visible: true, sort: i, created_at: now + i,
+    }));
+  }
+  if (ops.length) await commitBatch(ops);
+  await setSetting("gallery_seeded", true);
+}
+
 async function prepare() {
   if (!db) {
     throw new Error("Firebase Firestore is not configured. Save firebase-service-account.json in the project root or set FIREBASE_* variables in .env.");
   }
   const settings = await getSettings();
-  if (settings.version === VERSION && settings.seeded && settings.categories_seeded) return;
+  if (settings.version === VERSION && settings.seeded && settings.categories_seeded && settings.gallery_seeded) return;
 
   if (!settings.seeded) {
     await addStarterProducts();
@@ -141,6 +157,9 @@ async function prepare() {
   }
   if (!settings.categories_seeded) {
     await addStarterCategories();
+  }
+  if (!settings.gallery_seeded) {
+    await addStarterGallery();
   }
   if ((settings.version ?? 0) < 7) {
     await storeChanges7();

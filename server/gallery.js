@@ -1,6 +1,7 @@
 // Gallery photos added in the admin panel. They show on the home page and the Gallery page, and are not for sale.
 const crypto = require("node:crypto");
 const { db } = require("./db.js");
+const { STARTER_GALLERY } = require("./gallery-seed.js");
 const { need } = require("./http.js");
 const { isPhoto } = require("./photos.js");
 
@@ -14,7 +15,7 @@ async function allGallery() {
 
 /** What the shop shows: the visible photos, in order. */
 async function liveGallery() {
-  if (!db) return [];
+  if (!db) return STARTER_GALLERY;
   const snap = await db.collection("gallery").get();
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))

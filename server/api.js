@@ -282,7 +282,7 @@ async function route(req) {
     if (path === "/api/products" && get) return reply(await shopProducts());
     if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
     if (path === "/api/promos" && get) return reply([]);
-    if (path === "/api/gallery" && get) return reply([]);
+    if (path === "/api/gallery" && get) return reply(await liveGallery());
     if (path === "/api/categories" && get) return reply(await allCategories(null));
     throw new HttpError(503, "Firebase Firestore is not connected yet. Add your service account key to .env (or Vercel) and restart.");
   }
