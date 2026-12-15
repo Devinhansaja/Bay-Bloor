@@ -54,11 +54,11 @@ export function ShopProvider({ products: loaded, categories, children }) {
     toast("Opening your email app. Press send there to ask us.");
   }
 
-  function addToCart(p, { size = p.sizes[0] || NO_SIZE, colour = coloursOf(p)[0] || "", image } = {}) {
-    if (!hasPrice(p)) { askPrice(p); return; }
+  function addToCart(p, { size = p.sizes[0] || NO_SIZE, colour = coloursOf(p)[0] || "", image, silent = false } = {}) {
+    if (!hasPrice(p)) { askPrice(p); return false; }
     const bag = latestCart.current;
-    if (inBag(bag, p.id) >= maxOf(p)) { toast(`You can add up to ${maxOf(p)} of this item`); return; }
-    const from = image?.getBoundingClientRect();
+    if (inBag(bag, p.id) >= maxOf(p)) { toast(`You can add up to ${maxOf(p)} of this item`); return false; }
+    const from = !silent && image?.getBoundingClientRect();
     const picture = image?.currentSrc || photoUrl(photoOf(p));
     setQuick((q) => ({ ...q, open: false })); // so the flight to the bag is visible
 
@@ -66,6 +66,7 @@ export function ShopProvider({ products: loaded, categories, children }) {
     setCart(bag.some(same)
       ? bag.map((line) => (same(line) ? { ...line, qty: line.qty + 1 } : line))
       : [...bag, { id: p.id, size, colour, qty: 1 }]);
+    if (silent) return true;
     setFlying((n) => n + 1);
 
     const flight = from ? flyToBag(from, picture) : Promise.resolve();
@@ -74,6 +75,7 @@ export function ShopProvider({ products: loaded, categories, children }) {
       bagLanded();
       toast(`${p.name} added to your bag`);
     });
+    return true;
   }
 
   function changeQty(index, step) {

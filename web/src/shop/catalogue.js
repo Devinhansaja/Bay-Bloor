@@ -7,11 +7,13 @@ export const PHONE = "+1 647-515-7589";
 export const PHONE_LINK = "tel:+16475157589";
 export const MAX_PER_PRODUCT = 20;
 export const NO_SIZE = "To confirm"; // the product has no sizes listed, so the customer types one
+export const DEFAULT_SIZES = ["S", "M", "L", "XL", "XXL"];
 
 /* ---------- Product helpers ---------- */
 export const hasPrice = (p) => p.price > 0; // without a price, customers ask by email instead of buying
 export const priceText = (p) => (hasPrice(p) ? money(p.price) : "Contact us for price");
 export const photoOf = (p) => p.photos[0] || "images/logo.png";
+export const sizesOf = (p) => (p.sizes?.length ? p.sizes : DEFAULT_SIZES);
 export const coloursOf = (p) => p.colours || [];
 export const maxOf = (p) => p.max ?? MAX_PER_PRODUCT; // the most one customer can order, from the stock count
 export const itemNumber = (p) => p.tagNo || p.id;
@@ -71,7 +73,8 @@ export function cleanCart(saved, byId) {
     const colours = coloursOf(p);
     const colour = colours.length < 2 ? colours[0] || "" : item.colour;
     if (colours.length && !colours.includes(colour)) continue;
-    if (p.sizes.length ? !p.sizes.includes(item.size) : item.size !== NO_SIZE) continue;
+    const sizes = sizesOf(p);
+    if (!sizes.includes(item.size) && (p.sizes?.length || item.size !== NO_SIZE)) continue;
     if (!Number.isInteger(item.qty) || item.qty < 1) continue;
     const qty = Math.min(item.qty, maxOf(p) - inBag(cart, p.id));
     if (qty > 0) cart.push({ id: p.id, size: item.size, colour, qty });

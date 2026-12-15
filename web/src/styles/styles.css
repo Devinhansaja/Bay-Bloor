@@ -355,8 +355,13 @@ body:has(dialog[open]) { overflow: hidden; }
 .sizes { display: flex; flex-wrap: wrap; gap: 10px; font-size: 14px; }
 .sizes button { min-width: 40px; height: 40px; padding-inline: 10px; border-radius: 20px; border: 1px solid var(--line); font-size: 12px; font-weight: 700; }
 .sizes button[aria-pressed="true"] { border-color: var(--ink); background: var(--ink); color: var(--white); }
-.add-round { display: block; width: 74px; height: 74px; border-radius: 50%; background: var(--ink); color: var(--white); font-weight: 700; font-size: 13px; margin-top: 22px; transition: scale .2s; }
-.add-round:hover { scale: 1.08; }
+.qv-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 22px; }
+.qv-btn { flex: 1 1 140px; padding: 13px 20px; border-radius: 999px; font-weight: 700; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; transition: opacity .2s, background .2s, border-color .2s; }
+.qv-add { background: var(--ink); color: var(--bg); border: 1px solid var(--ink); }
+.qv-add:hover:not(:disabled) { opacity: .88; }
+.qv-add:disabled { opacity: .45; pointer-events: none; }
+.qv-buy { background: var(--gold, var(--star)); color: #fff; border: 1px solid var(--gold, var(--star)); }
+.qv-buy:hover { background: #b9962a; border-color: #b9962a; }
 .thumbs { display: flex; gap: 8px; overflow-x: auto; padding-block: 5px; }
 .thumbs img { object-position: 50% 0; }
 .thumbs button { flex: 0 0 72px; height: 88px;border-radius: 8px; overflow: hidden; border: 1px solid transparent; transition: translate .2s; }
