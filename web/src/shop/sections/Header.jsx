@@ -38,7 +38,7 @@ export default function Header({ onOpenCart }) {
         <div className="nav-group has-subs">
           <a href="#home" {...item("home")}>Home</a>
           <div className="nav-sub">
-            <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>My Designs</a>
+            <a href="#gallery" onClick={(e) => { e.preventDefault(); setMenuOpen(false); openGallery(); }}>Gallery</a>
           </div>
         </div>
         {cats.mains.map((main) => {
