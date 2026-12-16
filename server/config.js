@@ -36,15 +36,24 @@ const FIREBASE_READY = !PREVIEW && Boolean(
   || GOOGLE_APPLICATION_CREDENTIALS,
 );
 
+const MONERIS_STORE_ID = process.env.MONERIS_STORE_ID || "";
+const MONERIS_MERCHANT_ID = process.env.MONERIS_MERCHANT_ID || "";
+const MONERIS_API_TOKEN = process.env.MONERIS_API_TOKEN || "";
+const MONERIS_CHECKOUT_ID = process.env.MONERIS_CHECKOUT_ID || "";
+const MONERIS_ENV = process.env.MONERIS_ENV === "qa" ? "qa" : "prod";
+const MONERIS_CONFIGURED = Boolean(MONERIS_STORE_ID || MONERIS_API_TOKEN || MONERIS_CHECKOUT_ID);
+const MONERIS_READY = Boolean(MONERIS_STORE_ID && MONERIS_API_TOKEN);
+
 const STRIPE_KEY = process.env.STRIPE_SECRET_KEY || "";
 const STRIPE_HOOK = process.env.STRIPE_WEBHOOK_SECRET || "";
-const LIVE = /^(sk|rk)_live_/.test(STRIPE_KEY);
+const LIVE = MONERIS_CONFIGURED ? MONERIS_ENV === "prod" : /^(sk|rk)_live_/.test(STRIPE_KEY);
 // Only a local address may replace Stripe's API (used for automated tests).
 const override = process.env.STRIPE_API_BASE || "";
 const STRIPE_API = /^http:\/\/127\.0\.0\.1:\d+$/.test(override) && !LIVE ? override : "https://api.stripe.com";
 
 module.exports = {
   ROOT, CLOUD, STRIPE_KEY, STRIPE_HOOK, LIVE, STRIPE_API,
+  MONERIS_STORE_ID, MONERIS_MERCHANT_ID, MONERIS_API_TOKEN, MONERIS_CHECKOUT_ID, MONERIS_ENV, MONERIS_CONFIGURED, MONERIS_READY,
   FIREBASE_SERVICE_ACCOUNT_PATH, FIREBASE_SERVICE_ACCOUNT_JSON,
   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY,
   GOOGLE_APPLICATION_CREDENTIALS, FIREBASE_READY,

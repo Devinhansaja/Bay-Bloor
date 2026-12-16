@@ -1,9 +1,88 @@
-// Stripe Checkout. Prices come from the database, and only Stripe can say that an order is paid.
+// Card Checkout (Moneris Checkout v2 or Stripe Checkout). Prices come from the database, and only the gateway can mark an order paid.
 const crypto = require("node:crypto");
-const { CLOUD, LIVE, STRIPE_API, STRIPE_HOOK, STRIPE_KEY } = require("./config.js");
+const {
+  CLOUD, LIVE, MONERIS_API_TOKEN, MONERIS_CHECKOUT_ID, MONERIS_CONFIGURED, MONERIS_ENV, MONERIS_READY, MONERIS_STORE_ID,
+  STRIPE_API, STRIPE_HOOK, STRIPE_KEY,
+} = require("./config.js");
 const { asArray, db } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const { MAX_PER_ORDER } = require("./products.js");
+
+const cardProvider = () => (MONERIS_CONFIGURED ? (MONERIS_CHECKOUT_ID ? "moneris_checkout" : "moneris_direct") : STRIPE_KEY ? "stripe" : null);
+
+const xmlEscape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const xmlTag = (xml, tag) => {
+  const m = xml.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "i"));
+  return m ? m[1].trim() : "";
+};
+
+function luhnOk(digits) {
+  let sum = 0, alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = digits.charCodeAt(i) - 48;
+    if (alt) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+    alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+
+function cleanCard(card) {
+  const name = typeof card?.name === "string" ? card.name.trim().slice(0, 100) : "";
+  need(name.length >= 2, "Please enter the name on your card.");
+  const pan = String(card?.number || "").replace(/\D/g, "");
+  need(pan.length >= 13 && pan.length <= 19 && luhnOk(pan), "Please enter a valid card number.");
+  const exp = String(card?.expiry || "").replace(/\D/g, "");
+  need(exp.length === 4 || exp.length === 6, "Enter expiry as MM/YY.");
+  const mm = exp.slice(0, 2);
+  const yy = exp.length === 6 ? exp.slice(4, 6) : exp.slice(2, 4);
+  const month = Number(mm);
+  need(month >= 1 && month <= 12, "Enter a valid expiry month (01-12).");
+  const cvv = String(card?.cvv || "").replace(/\D/g, "");
+  need(cvv.length === 3 || cvv.length === 4, "Enter a valid 3 or 4 digit security code (CVV).");
+  // Moneris expects expdate in YYMM format.
+  return { pan, expdate: `${yy}${mm}`, cvv };
+}
+
+async function monerisDirectRequest(xmlBody) {
+  const endpoint = MONERIS_ENV === "qa"
+    ? "https://esqa.moneris.com/gateway2/servlet/MpgRequest"
+    : "https://www3.moneris.com/gateway2/servlet/MpgRequest";
+  const r = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "text/xml; charset=utf-8" },
+    body: xmlBody,
+    signal: AbortSignal.timeout(25_000),
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`Moneris HTTP ${r.status}`);
+  return text;
+}
+
+async function monerisRequest(payload) {
+  const endpoint = MONERIS_ENV === "qa"
+    ? "https://gatewayt.moneris.com/chktv2/request/request.php"
+    : "https://gateway.moneris.com/chktv2/request/request.php";
+  const r = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      store_id: MONERIS_STORE_ID,
+      api_token: MONERIS_API_TOKEN,
+      checkout_id: MONERIS_CHECKOUT_ID,
+      environment: MONERIS_ENV,
+      ...payload,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data?.response) throw new Error(`Moneris ${r.status}: invalid response`);
+  if (data.response.success !== "true") {
+    const errText = JSON.stringify(data.response.error || data.response.message || "request rejected");
+    throw new Error(`Moneris error: ${errText}`);
+  }
+  return data.response;
+}
 
 async function stripe(method, route, params, idempotencyKey) {
   const headers = { Authorization: `Bearer ${STRIPE_KEY}`, "Stripe-Version": "2024-11-20.acacia" };
@@ -20,6 +99,14 @@ async function stripe(method, route, params, idempotencyKey) {
 /** What must be done before customers can pay online. `https`: whether the shop has a secure address. */
 function paymentChecklist(settings, https) {
   const place = CLOUD ? "in Vercel" : "to the .env file";
+  if (MONERIS_CONFIGURED) {
+    return [
+      { ok: Boolean(MONERIS_STORE_ID && MONERIS_API_TOKEN), text: `Moneris Store ID & API Token added ${place}` },
+      { ok: https || !CLOUD || MONERIS_ENV !== "prod", text: "Secure https:// web address (required for live payments)" },
+      { ok: Number.isInteger(settings.shipping_cents), text: "Delivery fee saved below" },
+      { ok: settings.payments_on === true, text: "Online payments switched on below" },
+    ];
+  }
   return [
     { ok: /^(sk|rk)_(test|live)_/.test(STRIPE_KEY), text: `Stripe secret key added ${place}` },
     { ok: Boolean(STRIPE_HOOK) || (Boolean(STRIPE_KEY) && !LIVE), text: `Stripe webhook secret added ${place} (required for real payments)` },
@@ -195,7 +282,7 @@ const PAYPAL_RE = /^[A-Za-z0-9]{1,20}$/;
 const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 
 /** Which ways to pay are switched on. Until the admin saves a choice, "Pay later" is on so customers can always order. */
-const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: true };
+const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: false };
 
 function methodsFor(settings, https) {
   const on = methodSwitches(settings);
@@ -204,7 +291,7 @@ function methodsFor(settings, https) {
     card: paymentsReady(settings, https),
     etransfer: on.etransfer && priced && EMAIL_RE.test(settings.etransfer_email || "") ? settings.etransfer_email : null,
     paypal: on.paypal && priced && PAYPAL_RE.test(settings.paypal_me || "") ? settings.paypal_me : null,
-    later: on.later === true,
+    later: false,
   };
 }
 
@@ -221,24 +308,34 @@ function cleanMethods(b) {
   return { etransfer_email: etransfer, paypal_me: paypal, methods_on: on };
 }
 
-/** Checks the name, contact details and Canadian delivery address a customer typed. */
+/** Checks the name, contact details and worldwide delivery address a customer typed. */
 function cleanCustomer(b) {
   const text = (v, max) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
   const a = b && typeof b.address === "object" && b.address ? b.address : {};
-  const postal = text(a.postal_code, 7).toUpperCase().replace(" ", "");
+  const country = text(a.country || "CA", 2).toUpperCase();
+  need(/^[A-Z]{2}$/.test(country), "Please choose your country.");
+  const isCanada = country === "CA";
+  const rawPostal = text(a.postal_code, 20);
+  const caPostal = rawPostal.toUpperCase().replace(/\s+/g, "");
+  const state = isCanada ? text(a.state, 2).toUpperCase() : text(a.state, 60);
   const c = {
     name: text(b?.name, 100), email: text(b?.email, 200).toLowerCase(), phone: text(b?.phone, 30),
     address: {
       line1: text(a.line1, 120), line2: text(a.line2, 120), city: text(a.city, 80),
-      state: text(a.state, 2).toUpperCase(), postal_code: `${postal.slice(0, 3)} ${postal.slice(3)}`, country: "CA",
+      state, postal_code: isCanada ? `${caPostal.slice(0, 3)} ${caPostal.slice(3)}` : rawPostal, country,
     },
   };
   need(c.name.length >= 2, "Please enter your name.");
   need(EMAIL_RE.test(c.email), "Please enter a valid email address.");
   need(/^[+(\d][\d\s().-]{6,28}$/.test(c.phone), "Please enter a valid phone number.");
   need(c.address.line1.length >= 3 && c.address.city.length >= 2, "Please enter your delivery address.");
-  need(PROVINCES.includes(c.address.state), "Please choose your province.");
-  need(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(postal), "Please enter a valid postal code, such as M5X 1C7.");
+  if (isCanada) {
+    need(PROVINCES.includes(c.address.state), "Please choose your province.");
+    need(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(caPostal), "Please enter a valid postal code, such as M5X 1C7.");
+  } else {
+    need(c.address.state.length >= 1, "Please enter your state, province or region.");
+    need(/^[A-Za-z0-9][A-Za-z0-9\s-]{1,19}$/.test(rawPostal), "Please enter a valid postal or ZIP code.");
+  }
   return c;
 }
 
@@ -364,7 +461,178 @@ async function handleWebhook(raw, signature) {
   }
 }
 
+/** Saves an order and starts a Moneris Checkout v2 preload ticket. */
+async function createMonerisCheckout(body, settings) {
+  need(MONERIS_READY, "Moneris Checkout is not fully configured yet.", 503);
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+  const customer = cleanCustomer(body.customer);
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
+  const total = subtotal + shipping;
+
+  const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+  const orderRef = db.collection("orders").doc(id);
+  await orderRef.set({
+    created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
+    session_id: null, payment_intent: null, live: MONERIS_ENV === "prod",
+    subtotal, shipping, tax: 0, total,
+    name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
+    note, items, stock_short: false, method: "card",
+  });
+
+  try {
+    const res = await monerisRequest({
+      action: "preload",
+      txn_total: (total / 100).toFixed(2),
+      order_no: id,
+      cust_id: customer.email.slice(0, 50),
+    });
+    const ticket = res.ticket;
+    need(typeof ticket === "string" && ticket.length >= 10, "Payment could not be started.", 502);
+    await orderRef.update({ session_id: ticket });
+    return { provider: "moneris", ticket, mode: MONERIS_ENV, orderId: id, subtotal, shipping, total };
+  } catch (e) {
+    console.error(`Moneris order ${id}: ${e.message}`);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      if (snap.exists && snap.data().payment === "pending") tx.update(orderRef, { payment: "failed" });
+    });
+    throw new HttpError(502, "Payment could not be started. You have not been charged. Please try again.");
+  }
+}
+
+/** Verifies a Moneris Checkout ticket server-to-server and marks the order paid if approved. */
+async function verifyMonerisReceipt(ticket) {
+  need(MONERIS_READY, "Moneris Checkout is not configured.", 503);
+  need(typeof ticket === "string" && /^[\w-]{10,120}$/.test(ticket), "Invalid payment ticket.", 400);
+  const querySnap = await db.collection("orders").where("session_id", "==", ticket).limit(1).get();
+  need(!querySnap.empty, "Order not found.", 404);
+  const doc = querySnap.docs[0];
+  const existing = { id: doc.id, ...doc.data() };
+  if (existing.payment === "paid" || existing.payment.endsWith("refunded")) {
+    return { id: existing.id, payment: existing.payment, approved: true, subtotal: existing.subtotal, shipping: existing.shipping, total: existing.total };
+  }
+
+  const res = await monerisRequest({ action: "receipt", ticket });
+  const receipt = res.receipt || {};
+  const cc = receipt.cc || {};
+  const result = String(receipt.result || res.result || "").toLowerCase();
+  const code = Number(cc.response_code ?? res.response_code);
+  const paidCents = cc.amount ? Math.round(Number(cc.amount) * 100) : existing.total;
+  const approved = (result === "a" || result === "true")
+    && Number.isFinite(code) && code >= 0 && code < 50
+    && paidCents === existing.total;
+
+  if (approved) {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (!snap.exists) return;
+      const current = snap.data();
+      if (["paid", "refunded", "part_refunded"].includes(current.payment)) return;
+      const { updates, stockShort } = await planStockDeduction(tx, current.items);
+      tx.update(doc.ref, {
+        payment: "paid",
+        paid_at: Date.now(),
+        payment_intent: String(cc.reference_no || cc.auth_code || ticket),
+        stock_short: Boolean(current.stock_short) || stockShort,
+      });
+      for (const u of updates) tx.update(u.ref, { qty: u.qty });
+    });
+  } else {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (snap.exists && snap.data().payment === "pending") tx.update(doc.ref, { payment: "failed" });
+    });
+  }
+
+  return {
+    id: existing.id,
+    payment: approved ? "paid" : "failed",
+    approved,
+    subtotal: existing.subtotal,
+    shipping: existing.shipping,
+    total: existing.total,
+  };
+}
+
+/** Processes a direct card purchase via Moneris Gateway XML API (Store ID + API Token only, no Checkout ID). */
+async function createMonerisDirectPurchase(body, settings) {
+  need(MONERIS_READY, "Moneris payment gateway is not configured yet.", 503);
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+  const customer = cleanCustomer(body.customer);
+  const card = cleanCard(body.card);
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
+  const total = subtotal + shipping;
+
+  const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+  const orderRef = db.collection("orders").doc(id);
+  await orderRef.set({
+    created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
+    session_id: null, payment_intent: null, live: MONERIS_ENV === "prod",
+    subtotal, shipping, tax: 0, total,
+    name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
+    note, items, stock_short: false, method: "card",
+  });
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<request>
+  <store_id>${xmlEscape(MONERIS_STORE_ID)}</store_id>
+  <api_token>${xmlEscape(MONERIS_API_TOKEN)}</api_token>
+  <purchase>
+    <order_id>${xmlEscape(id)}</order_id>
+    <cust_id>${xmlEscape(customer.email.slice(0, 50))}</cust_id>
+    <amount>${(total / 100).toFixed(2)}</amount>
+    <pan>${card.pan}</pan>
+    <expdate>${card.expdate}</expdate>
+    <crypt_type>7</crypt_type>
+    <cvd_info>
+      <cvd_indicator>1</cvd_indicator>
+      <cvd_value>${card.cvv}</cvd_value>
+    </cvd_info>
+  </purchase>
+</request>`;
+
+  let replyXml;
+  try {
+    replyXml = await monerisDirectRequest(xml);
+  } catch (e) {
+    console.error(`Moneris direct order ${id}: ${e.message}`);
+    await orderRef.update({ payment: "failed" }).catch(() => {});
+    throw new HttpError(502, "Payment could not be processed. Please try again.");
+  }
+
+  const complete = xmlTag(replyXml, "Complete").toLowerCase() === "true";
+  const codeText = xmlTag(replyXml, "ResponseCode");
+  const code = codeText === "" || codeText === "null" ? NaN : Number(codeText);
+  const approved = complete && Number.isFinite(code) && code >= 0 && code < 50;
+  const refNum = xmlTag(replyXml, "ReferenceNum") || xmlTag(replyXml, "TransID") || xmlTag(replyXml, "AuthCode") || id;
+
+  if (!approved) {
+    const msg = xmlTag(replyXml, "Message");
+    console.error(`Moneris declined ${id}: code=${codeText} msg=${msg}`);
+    await orderRef.update({ payment: "failed" }).catch(() => {});
+    throw new HttpError(402, "Card payment was declined. Please check your card details or try another card.");
+  }
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    if (!snap.exists) return;
+    const current = snap.data();
+    if (["paid", "refunded", "part_refunded"].includes(current.payment)) return;
+    const { updates, stockShort } = await planStockDeduction(tx, current.items);
+    tx.update(orderRef, {
+      payment: "paid",
+      paid_at: Date.now(),
+      payment_intent: refNum,
+      stock_short: Boolean(current.stock_short) || stockShort,
+    });
+    for (const u of updates) tx.update(u.ref, { qty: u.qty });
+  });
+
+  return { provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, total };
+}
+
 module.exports = {
-  paymentChecklist, paymentsReady, createCheckout, syncSession, handleWebhook,
+  cardProvider, paymentChecklist, paymentsReady, createCheckout, createMonerisCheckout, createMonerisDirectPurchase,
+  verifyMonerisReceipt, syncSession, handleWebhook,
   methodsFor, methodSwitches, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
 };
