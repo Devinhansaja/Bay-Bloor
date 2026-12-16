@@ -13,8 +13,7 @@ const PORT = Number(portArg > 0 ? process.argv[portArg + 1] : process.env.PORT) 
 const HOST = process.env.HOST || "127.0.0.1";
 const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/+$/, "");
 const HTTPS = PUBLIC_URL.startsWith("https://");
-const ORIGINS = new Set([new URL(PUBLIC_URL).origin]);
-if (!process.env.PUBLIC_URL) ORIGINS.add(`http://127.0.0.1:${PORT}`);
+const ORIGINS = new Set([new URL(PUBLIC_URL).origin, `http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
 
 /* ---------- Requests ---------- */
 function readBody(req, limit) {
@@ -74,7 +73,7 @@ async function handle(req, res) {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   res.setHeader("Referrer-Policy", "strict-origin");
-  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://apis.google.com https://*.firebaseapp.com https://gateway.moneris.com https://gatewayt.moneris.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://gateway.moneris.com https://gatewayt.moneris.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.public.blob.vercel-storage.com https://lh3.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com https://gateway.moneris.com https://gatewayt.moneris.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.firebaseio.com https://gateway.moneris.com https://gatewayt.moneris.com; object-src 'none'; base-uri 'none'; form-action 'self' https://gateway.moneris.com https://gatewayt.moneris.com; frame-ancestors 'none'");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://apis.google.com https://*.firebaseapp.com https://gateway.moneris.com https://gatewayt.moneris.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com https://gateway.moneris.com https://gatewayt.moneris.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.public.blob.vercel-storage.com https://*.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com https://gateway.moneris.com https://gatewayt.moneris.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.firebaseio.com https://gateway.moneris.com https://gatewayt.moneris.com; object-src 'none'; base-uri 'none'; form-action 'self' https://gateway.moneris.com https://gatewayt.moneris.com; frame-ancestors 'none'");
   if (HTTPS) res.setHeader("Strict-Transport-Security", "max-age=15552000");
 
   const url = new URL(`http://localhost${req.url}`); // joined, so "//name" stays a path

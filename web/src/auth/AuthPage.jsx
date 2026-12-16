@@ -49,10 +49,19 @@ async function sendJson(method, url, body) {
   return data;
 }
 
+function userInitials(user) {
+  const src = String(user?.name || user?.email || "").trim();
+  if (!src) return "U";
+  const parts = src.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return src.slice(0, 2).toUpperCase();
+}
+
 export default function AuthPage({ initialMode }) {
   const form = useRef(null);
   const redirecting = useRef(false);
   const [user, setUser] = useState(null);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [authReady, setAuthReady] = useState(false);
   const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
   const [mode, setMode] = useState(initialMode); // login | signup | forgot | change | edit-profile | change-signed
@@ -70,6 +79,10 @@ export default function AuthPage({ initialMode }) {
   };
 
   useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.photoURL]);
+
+  useEffect(() => {
     if (!auth) { setAuthReady(true); return undefined; }
     return onAuthStateChanged(auth, async (fbUser) => {
       if (redirecting.current) return;
@@ -81,12 +94,22 @@ export default function AuthPage({ initialMode }) {
         return;
       }
       setHasPasswordProvider(fbUser.providerData.some((p) => p.providerId === "password"));
-      try {
-        const idToken = await fbUser.getIdToken();
+      async function syncWithServer(forceRefresh) {
+        const idToken = await fbUser.getIdToken(forceRefresh);
         const { user: synced } = await sendJson("POST", "/api/auth/sync", { idToken, name: fbUser.displayName || "" });
+        return synced;
+      }
+      try {
+        let synced;
+        try {
+          synced = await syncWithServer(false);
+        } catch {
+          synced = await syncWithServer(true);
+        }
         setUser(synced);
         if (initialMode === "edit-profile") setName(synced.name || "");
-      } catch {
+      } catch (err) {
+        console.warn("Account sync failed:", err?.message || err);
         const fallback = {
           uid: fbUser.uid, email: fbUser.email || "", name: fbUser.displayName || "",
           photoURL: fbUser.photoURL || "", role: "customer",
@@ -250,7 +273,9 @@ export default function AuthPage({ initialMode }) {
         ) : user ? (
           mode === "edit-profile" ? (
             <form ref={form} onSubmit={onSubmit}>
-              <img src={user.photoURL || "/images/logo.png"} className={user.photoURL ? "auth-avatar" : undefined} alt="" referrerPolicy="no-referrer" />
+              {user.photoURL && !avatarFailed
+                ? <img src={user.photoURL} className="auth-avatar" alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
+                : <div className="auth-avatar auth-avatar-fallback" aria-hidden="true">{userInitials(user)}</div>}
               <h1>Edit Profile</h1>
               <p className="hint" style={{ textAlign: "center" }}>{user.email}</p>
               <label>Full name
@@ -267,7 +292,9 @@ export default function AuthPage({ initialMode }) {
             </form>
           ) : mode === "change-signed" ? (
             <form ref={form} onSubmit={onSubmit}>
-              <img src={user.photoURL || "/images/logo.png"} className={user.photoURL ? "auth-avatar" : undefined} alt="" referrerPolicy="no-referrer" />
+              {user.photoURL && !avatarFailed
+                ? <img src={user.photoURL} className="auth-avatar" alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
+                : <div className="auth-avatar auth-avatar-fallback" aria-hidden="true">{userInitials(user)}</div>}
               <h1>Change Password</h1>
               {hasPasswordProvider ? (
                 <>
@@ -296,7 +323,9 @@ export default function AuthPage({ initialMode }) {
             </form>
           ) : (
             <form ref={form} onSubmit={(e) => e.preventDefault()}>
-              <img src={user.photoURL || "/images/logo.png"} className={user.photoURL ? "auth-avatar" : undefined} alt="" referrerPolicy="no-referrer" />
+              {user.photoURL && !avatarFailed
+                ? <img src={user.photoURL} className="auth-avatar" alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
+                : <div className="auth-avatar auth-avatar-fallback" aria-hidden="true">{userInitials(user)}</div>}
               <h1>{user.name || "Your Account"}</h1>
               <p className="hint" style={{ textAlign: "center" }}>{user.email}</p>
               <span className={`pill ${user.role === "admin" ? "warn" : ""}`} style={{ justifySelf: "center" }}>

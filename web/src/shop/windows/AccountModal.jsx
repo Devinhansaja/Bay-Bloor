@@ -49,8 +49,17 @@ async function sendJson(method, url, body) {
   return data;
 }
 
+function userInitials(user) {
+  const src = String(user?.name || user?.email || "").trim();
+  if (!src) return "U";
+  const parts = src.split(/\s+/).filter(Boolean);
+  if (parts.length >= 2) return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+  return src.slice(0, 2).toUpperCase();
+}
+
 export default function AccountModal({ open, onClose, onUserChange }) {
   const [user, setUser] = useState(null); // { uid, email, name, photoURL, role }
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
   const [mode, setMode] = useState("login"); // login | signup | forgot | change-pw-guest | edit-profile | change-pw
   const [name, setName] = useState("");
@@ -63,6 +72,10 @@ export default function AccountModal({ open, onClose, onUserChange }) {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.photoURL]);
+
+  useEffect(() => {
     if (!auth) return undefined;
     return onAuthStateChanged(auth, async (fbUser) => {
       if (!fbUser) {
@@ -72,12 +85,22 @@ export default function AccountModal({ open, onClose, onUserChange }) {
         return;
       }
       setHasPasswordProvider(fbUser.providerData.some((p) => p.providerId === "password"));
-      try {
-        const idToken = await fbUser.getIdToken();
+      async function syncWithServer(forceRefresh) {
+        const idToken = await fbUser.getIdToken(forceRefresh);
         const { user: synced } = await sendJson("POST", "/api/auth/sync", { idToken, name: fbUser.displayName || "" });
+        return synced;
+      }
+      try {
+        let synced;
+        try {
+          synced = await syncWithServer(false);
+        } catch {
+          synced = await syncWithServer(true);
+        }
         setUser(synced);
         onUserChange?.(synced);
-      } catch {
+      } catch (err) {
+        console.warn("Account sync failed:", err?.message || err);
         const fallback = {
           uid: fbUser.uid, email: fbUser.email || "", name: fbUser.displayName || "",
           photoURL: fbUser.photoURL || "", role: "customer",
@@ -222,9 +245,11 @@ export default function AccountModal({ open, onClose, onUserChange }) {
   return (
     <Dialog open={open} onClose={onClose} className="modal account-modal" id="accountModal" aria-labelledby="accountTitle">
       <button className="icon-btn modal-close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
-      {user?.photoURL
-        ? <img className="account-avatar" src={user.photoURL} alt="" referrerPolicy="no-referrer" />
-        : <img className="account-logo" src="/images/logo.png" alt="" />}
+      {user?.photoURL && !avatarFailed
+        ? <img className="account-avatar" src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
+        : user
+          ? <div className="account-avatar account-avatar-fallback" aria-hidden="true">{userInitials(user)}</div>
+          : <img className="account-logo" src="/images/logo.png" alt="" />}
 
       {user ? (
         mode === "edit-profile" ? (

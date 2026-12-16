@@ -48,7 +48,8 @@ h2 { font-size: 21px; }
 .auth-switch { text-align: center; }
 .auth-back { text-align: center; text-decoration: none; }
 .auth-back:hover { color: var(--ink); }
-.login img.auth-avatar { height: 76px; width: 76px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); }
+.login img.auth-avatar, .login .auth-avatar-fallback { height: 76px; width: 76px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); margin: 0 auto; }
+.login .auth-avatar-fallback { display: grid; place-items: center; background: var(--sand); color: var(--gold); font-family: var(--serif); font-size: 24px; font-weight: 600; letter-spacing: .04em; }
 
 input:not([type="checkbox"], [type="file"]), select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); transition: border-color .2s; }
 label { display: grid; gap: 6px; font-weight: 500; }
