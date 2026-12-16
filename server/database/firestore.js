@@ -57,9 +57,10 @@ function open(config) {
   return firestore;
 }
 
-function verifyIdToken(idToken) {
-  const { getAuth } = require("firebase-admin/auth");
-  return getAuth().verifyIdToken(idToken);
+async function verifyIdToken(idToken) {
+  const { getAuth } = await import("firebase-admin/auth");
+  const app = getApps()[0];
+  return (app ? getAuth(app) : getAuth()).verifyIdToken(idToken);
 }
 
 module.exports = { open, verifyIdToken };
