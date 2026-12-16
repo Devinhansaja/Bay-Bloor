@@ -468,6 +468,8 @@ body:has(dialog[open]) { overflow: hidden; }
   .qv-info { padding: 18px 18px 26px; }
   .qv-info h2 { font-size: 24px; }
   .qv-price { font-size: 20px; }
+  .qv-actions { flex-direction: column; gap: 8px; margin-top: 16px; }
+  .qv-btn { flex: none; width: 100%; padding: 13px 18px; }
   .thumbs button { flex: 0 0 60px; height: 74px; }
   .drawer-head, .ship, .cart-items, .drawer-foot { padding-inline: 16px; }
   .drawer-foot { padding-bottom: max(18px, env(safe-area-inset-bottom)); }

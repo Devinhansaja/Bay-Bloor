@@ -137,5 +137,14 @@
   .co-table { font-size: 13px; }
   .co-table th, .co-table td { padding: 9px 0; }
   .co-item img { width: 40px; height: 50px; }
-  .co-method label { padding: 12px; gap: 10px; }
+  .co-method > label { padding: 12px; gap: 10px; }
+  .co-card-fields { margin: 0 10px 12px; padding: 12px; gap: 10px; }
+  .country-list { max-height: 200px; }
+  .country-list button { padding: 11px 12px; font-size: 15px; }
+  .card-logo { width: 34px; height: 22px; }
+  .card-logo.active { width: 40px; height: 26px; }
+  .moneris-host { min-height: 460px; margin: 12px auto 32px; padding-inline: 12px; }
+}
+@media (max-width: 480px) {
+  .co-card-fields { grid-template-columns: 1fr; }
 }
