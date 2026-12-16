@@ -21,27 +21,32 @@ function parseServiceAccountJson(raw) {
   return parsed;
 }
 
-function buildCredential(config) {
+function buildAppOptions(config) {
   if (config.FIREBASE_SERVICE_ACCOUNT_JSON) {
-    return cert(parseServiceAccountJson(config.FIREBASE_SERVICE_ACCOUNT_JSON));
+    const sa = parseServiceAccountJson(config.FIREBASE_SERVICE_ACCOUNT_JSON);
+    return { credential: cert(sa), projectId: sa.project_id || config.FIREBASE_PROJECT_ID || undefined };
   }
   if (config.FIREBASE_PROJECT_ID && config.FIREBASE_CLIENT_EMAIL && config.FIREBASE_PRIVATE_KEY) {
-    return cert({
+    return {
+      credential: cert({
+        projectId: config.FIREBASE_PROJECT_ID,
+        clientEmail: config.FIREBASE_CLIENT_EMAIL,
+        privateKey: config.FIREBASE_PRIVATE_KEY,
+      }),
       projectId: config.FIREBASE_PROJECT_ID,
-      clientEmail: config.FIREBASE_CLIENT_EMAIL,
-      privateKey: config.FIREBASE_PRIVATE_KEY,
-    });
+    };
   }
   if (config.FIREBASE_SERVICE_ACCOUNT_PATH) {
     const raw = fs.readFileSync(config.FIREBASE_SERVICE_ACCOUNT_PATH, "utf8");
-    return cert(parseServiceAccountJson(raw));
+    const sa = parseServiceAccountJson(raw);
+    return { credential: cert(sa), projectId: sa.project_id || config.FIREBASE_PROJECT_ID || undefined };
   }
-  return applicationDefault();
+  return { credential: applicationDefault(), projectId: config.FIREBASE_PROJECT_ID || undefined };
 }
 
 function open(config) {
   if (!getApps().length) {
-    initializeApp({ credential: buildCredential(config) });
+    initializeApp(buildAppOptions(config));
   }
   const firestore = getFirestore();
   try {
@@ -54,7 +59,7 @@ function open(config) {
 
 function verifyIdToken(idToken) {
   const { getAuth } = require("firebase-admin/auth");
-  return getAuth().verifyIdToken(idToken, true);
+  return getAuth().verifyIdToken(idToken);
 }
 
 module.exports = { open, verifyIdToken };

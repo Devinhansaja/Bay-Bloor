@@ -88,7 +88,8 @@ async function authSync(req) {
     if (err?.code === "auth/id-token-expired") {
       throw new HttpError(401, "Sign-in token expired. Please check your computer's date/time and try again.");
     }
-    throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
+    const code = err?.code ? ` (${err.code})` : "";
+    throw new HttpError(401, `Invalid or expired sign-in token${code}. Please try again.`);
   }
   const user = await syncUserRole(decoded, typeof name === "string" ? name : "");
   return reply({ user });
@@ -132,7 +133,8 @@ async function signIn(req) {
     if (err?.code === "auth/id-token-expired") {
       throw new HttpError(401, "Sign-in token expired. Please check your computer's date/time and try again.");
     }
-    throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
+    const code = err?.code ? ` (${err.code})` : "";
+    throw new HttpError(401, `Invalid or expired sign-in token${code}. Please try again.`);
   }
   const user = await syncUserRole(decoded);
   need(user.role === "admin", "Access denied. Only administrator accounts can access the admin panel.", 403);
