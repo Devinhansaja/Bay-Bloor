@@ -94,17 +94,25 @@ export default function AuthPage({ initialMode }) {
         return;
       }
       setHasPasswordProvider(fbUser.providerData.some((p) => p.providerId === "password"));
-      async function syncWithServer(forceRefresh) {
-        const idToken = await fbUser.getIdToken(forceRefresh);
-        const { user: synced } = await sendJson("POST", "/api/auth/sync", { idToken, name: fbUser.displayName || "" });
-        return synced;
-      }
       try {
         let synced;
+        let usedToken;
         try {
-          synced = await syncWithServer(false);
+          usedToken = await fbUser.getIdToken(false);
+          ({ user: synced } = await sendJson("POST", "/api/auth/sync", { idToken: usedToken, name: fbUser.displayName || "" }));
         } catch {
-          synced = await syncWithServer(true);
+          usedToken = await fbUser.getIdToken(true);
+          ({ user: synced } = await sendJson("POST", "/api/auth/sync", { idToken: usedToken, name: fbUser.displayName || "" }));
+        }
+        if (initialMode === "login" && synced.role === "admin") {
+          redirecting.current = true;
+          try {
+            await sendJson("POST", "/api/admin/login", { idToken: usedToken });
+            location.replace("/admin");
+            return;
+          } catch {
+            redirecting.current = false;
+          }
         }
         setUser(synced);
         if (initialMode === "edit-profile") setName(synced.name || "");

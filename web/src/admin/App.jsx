@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { signOut as firebaseSignOut } from "firebase/auth";
+import { onAuthStateChanged, signOut as firebaseSignOut } from "firebase/auth";
 import { auth } from "../shared/firebase.js";
 import { cx } from "../shared/format.js";
 import ThemePicker from "../shared/theme.jsx";
@@ -67,10 +67,29 @@ export default function App() {
 
   useEffect(() => onSignedOut(showLogin), [showLogin]);
   useEffect(() => {
+    let active = true;
     refresh().catch((err) => {
-      showLogin();
-      if (err.message !== "Please sign in.") setStartError(err.message);
+      if (!active) return;
+      if (err.message !== "Please sign in.") {
+        showLogin();
+        setStartError(err.message);
+        return;
+      }
+      if (!auth) { showLogin(); return; }
+      const unsub = onAuthStateChanged(auth, async (fbUser) => {
+        unsub();
+        if (!active) return;
+        if (!fbUser) { showLogin(); return; }
+        try {
+          const idToken = await fbUser.getIdToken();
+          await api("POST", "/login", { idToken });
+          if (active) await refresh();
+        } catch {
+          if (active) showLogin();
+        }
+      });
     });
+    return () => { active = false; };
   }, [refresh, showLogin]);
 
   async function signOut() {
