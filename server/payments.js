@@ -280,7 +280,7 @@ const PAYPAL_RE = /^[A-Za-z0-9]{1,20}$/;
 const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "QC", "SK", "YT"];
 
 /** Which ways to pay are switched on. Until the admin saves a choice, "Pay later" is on so customers can always order. */
-const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: true };
+const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: false };
 
 function methodsFor(settings, https) {
   const on = methodSwitches(settings);
@@ -289,7 +289,7 @@ function methodsFor(settings, https) {
     card: paymentsReady(settings, https),
     etransfer: on.etransfer && priced && EMAIL_RE.test(settings.etransfer_email || "") ? settings.etransfer_email : null,
     paypal: on.paypal && priced && PAYPAL_RE.test(settings.paypal_me || "") ? settings.paypal_me : null,
-    later: on.later === true,
+    later: false,
   };
 }
 

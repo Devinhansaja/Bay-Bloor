@@ -12,8 +12,6 @@ export const METHODS = [
     "Place the order, then send the total by Interac e-Transfer from your bank's app. We'll show you the email address and your order number to write in the message. Your order is prepared once the payment arrives."],
   ["paypal", "PayPal", "Pay with your PayPal account.",
     "Place the order, then pay the total with PayPal. A button with the amount filled in opens on the next screen. Your order is prepared once the payment arrives."],
-  ["later", "Pay later", "Order now, pay when we contact you.",
-    "Place the order now and nothing is charged. We'll contact you by email to confirm your order and arrange payment."],
 ];
 const PROVINCES = [
   ["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"],
