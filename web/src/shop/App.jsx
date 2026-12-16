@@ -13,6 +13,7 @@ import PromoPopup from "./sections/PromoPopup.jsx";
 import Showcase from "./sections/Showcase.jsx";
 import TopBanner, { SecondBanner } from "./sections/TopBanner.jsx";
 import Zoom from "./sections/Zoom.jsx";
+import AccountModal from "./windows/AccountModal.jsx";
 import CartDrawer from "./windows/CartDrawer.jsx";
 import CheckoutPage from "./windows/CheckoutPage.jsx";
 import QuickView from "./windows/QuickView.jsx";
@@ -22,7 +23,10 @@ import { Cursor, Intro, ScrollReveal } from "./PageEffects.jsx";
 export default function App() {
   const [cartOpen, setCartOpen] = useState(false);
   const [checkoutOpen, setCheckoutOpen] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const [accountUser, setAccountUser] = useState(null);
   const closeCheckout = useCallback(() => setCheckoutOpen(false), []);
+  const closeAccount = useCallback(() => setAccountOpen(false), []);
 
   // The page is drawn after it opens, so go to a link such as /#contact now.
   useEffect(() => {
@@ -32,7 +36,7 @@ export default function App() {
   return (
     <>
       <Cursor />
-      <Header onOpenCart={() => setCartOpen(true)} />
+      <Header onOpenCart={() => setCartOpen(true)} onOpenAccount={() => setAccountOpen(true)} accountUser={accountUser} />
       <main>
         <TopBanner />
         <Circles />
@@ -54,6 +58,7 @@ export default function App() {
       <ChristmasEffects />
 
       <QuickView onBuyNow={() => setCheckoutOpen(true)} />
+      <AccountModal open={accountOpen} onClose={closeAccount} onUserChange={setAccountUser} />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
       <CheckoutPage open={checkoutOpen} onClose={closeCheckout} onBackToBag={() => { setCheckoutOpen(false); setCartOpen(true); }} />
       <GalleryPage />

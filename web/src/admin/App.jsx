@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
+import { signOut as firebaseSignOut } from "firebase/auth";
+import { auth } from "../shared/firebase.js";
 import { cx } from "../shared/format.js";
 import ThemePicker from "../shared/theme.jsx";
 import { ToastHost, toast } from "../shared/toast.jsx";
@@ -73,6 +75,7 @@ export default function App() {
 
   async function signOut() {
     try {
+      if (auth) await firebaseSignOut(auth).catch(() => {});
       await api("POST", "/logout");
       setStartError("");
       showLogin();

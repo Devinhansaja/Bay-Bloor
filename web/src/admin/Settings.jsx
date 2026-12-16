@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
+import { auth } from "../shared/firebase.js";
 import { cx } from "../shared/format.js";
 import { toast } from "../shared/toast.jsx";
 import { api } from "./api.js";
@@ -119,6 +121,73 @@ export default function Settings({ data, refresh }) {
       {/* The form starts again only when the saved settings change, so unsaved edits are kept */}
       <SettingsForm key={JSON.stringify(settings)} settings={settings} refresh={refresh} />
       <MethodsForm key={JSON.stringify(data.methods)} methods={data.methods} shippingSet={settings.shipping !== null} refresh={refresh} />
+      <ChangePasswordForm />
     </>
+  );
+}
+
+function ChangePasswordForm() {
+  const [currentPassword, setCurrentPassword] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  async function onSubmit(e) {
+    e.preventDefault();
+    setError("");
+    if (newPassword.length < 8) {
+      setError("New password must be at least 8 characters.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setError("New passwords do not match.");
+      return;
+    }
+    setSaving(true);
+    try {
+      if (!auth) throw new Error("Firebase Authentication is not configured.");
+      await auth.authStateReady();
+      const user = auth.currentUser;
+      if (!user?.email) throw new Error("Please sign out and sign in again to change your password.");
+      const credential = EmailAuthProvider.credential(user.email, currentPassword);
+      await reauthenticateWithCredential(user, credential);
+      await updatePassword(user, newPassword);
+      await api("POST", "/sessions/revoke-others").catch(() => {});
+      setCurrentPassword("");
+      setNewPassword("");
+      setConfirmPassword("");
+      toast("Password changed");
+    } catch (err) {
+      if (err?.code === "auth/wrong-password" || err?.code === "auth/invalid-credential") {
+        setError("Current password is incorrect.");
+      } else if (err?.code === "auth/weak-password") {
+        setError("Please choose a stronger password.");
+      } else {
+        setError(err?.message || "Could not change password.");
+      }
+    }
+    setSaving(false);
+  }
+
+  return (
+    <form className="card form" style={inOrder(10)} onSubmit={onSubmit}>
+      <h2>Change password</h2>
+      <p className="hint">Update your Firebase administrator password after signing in.</p>
+      <label>Current password
+        <input type="password" autoComplete="current-password" required maxLength="200"
+          value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+      </label>
+      <label>New password (8+ characters)
+        <input type="password" autoComplete="new-password" required minLength="8" maxLength="200"
+          value={newPassword} onChange={(e) => setNewPassword(e.target.value)} />
+      </label>
+      <label>Confirm new password
+        <input type="password" autoComplete="new-password" required minLength="8" maxLength="200"
+          value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+      </label>
+      {error && <p className="error" role="alert">{error}</p>}
+      <button className="btn" disabled={saving}>Change Password</button>
+    </form>
   );
 }

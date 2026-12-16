@@ -36,7 +36,19 @@ h2 { font-size: 21px; }
 .btn.light { background: var(--card); color: var(--ink); border-color: var(--line); }
 .btn.danger { background: var(--card); color: var(--red); border-color: var(--red-line); }
 .error { color: var(--red); min-height: 1.5em; }
+.success { color: var(--green); font-size: 13px; }
 .hint { color: var(--muted); font-size: 12px; }
+.login-links { display: flex; justify-content: space-between; gap: 12px; }
+.login-link { justify-self: center; color: var(--gold); font-size: 13px; font-weight: 500; text-decoration: underline; text-underline-offset: 3px; }
+.login-link:hover { opacity: .8; }
+.google-btn { align-items: center; gap: 10px; }
+.google-icon { width: 18px; height: 18px; flex: none; }
+.auth-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.auth-divider::before, .auth-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.auth-switch { text-align: center; }
+.auth-back { text-align: center; text-decoration: none; }
+.auth-back:hover { color: var(--ink); }
+.login img.auth-avatar { height: 76px; width: 76px; border-radius: 50%; object-fit: cover; border: 2px solid var(--gold); }
 
 input:not([type="checkbox"], [type="file"]), select, textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); transition: border-color .2s; }
 label { display: grid; gap: 6px; font-weight: 500; }

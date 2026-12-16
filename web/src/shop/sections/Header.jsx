@@ -17,7 +17,7 @@ export function Logo() {
 
 const Badge = ({ id, count }) => <b className="badge" id={id} hidden={!count}>{count}</b>;
 
-export default function Header({ onOpenCart }) {
+export default function Header({ onOpenCart, onOpenAccount, accountUser }) {
   const { query, setQuery, setFilter, wishlist, cartCount, cats } = useShop();
   const [menuOpen, setMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -64,9 +64,18 @@ export default function Header({ onOpenCart }) {
         <button className="icon-btn" id="cartBtn" aria-label="Open shopping bag" onClick={onOpenCart}>
           <Icon name="bag" /><Badge id="cartCount" count={cartCount} />
         </button>
-        <a className="icon-btn admin-login-btn" href="/admin" aria-label="Admin login" title="Admin login">
-          <Icon name="user" />
-        </a>
+        {accountUser ? (
+          <button className="icon-btn admin-login-btn signed-in"
+            aria-label={`Account (${accountUser.email})`}
+            title={`${accountUser.name || accountUser.email} (${accountUser.role})`}
+            onClick={onOpenAccount}>
+            <Icon name="user" />
+          </button>
+        ) : (
+          <a className="icon-btn admin-login-btn" href="/sign-in" aria-label="Sign in" title="Sign in / Sign up">
+            <Icon name="user" />
+          </a>
+        )}
       </div>
     </header>
   );

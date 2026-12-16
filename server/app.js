@@ -2,9 +2,9 @@
 const http = require("node:http");
 const fs = require("node:fs");
 const path = require("node:path");
-const { LIVE, ROOT } = require("./config.js");
+const { ADMIN_EMAILS, LIVE, ROOT } = require("./config.js");
 const { handleApi } = require("./api.js");
-const { getSettings, hasPassword, ready } = require("./db.js");
+const { getSettings, ready } = require("./db.js");
 const { HttpError, TOO_LARGE, need } = require("./http.js");
 const { paymentsReady } = require("./payments.js");
 
@@ -45,7 +45,10 @@ const TYPES = {
   ".jpg": "image/jpeg", ".png": "image/png", ".webp": "image/webp",
 };
 // The React pages that "npm run build" puts in the dist folder
-const PAGES = { "/": "dist/index.html", "/index.html": "dist/index.html", "/admin": "dist/admin.html", "/theme-init.js": "dist/theme-init.js" };
+const PAGES = {
+  "/": "dist/index.html", "/index.html": "dist/index.html", "/admin": "dist/admin.html",
+  "/sign-in": "dist/sign-in.html", "/sign-up": "dist/sign-up.html", "/profile": "dist/profile.html", "/theme-init.js": "dist/theme-init.js",
+};
 
 async function serveFile(req, res, url) {
   need(req.method === "GET" || req.method === "HEAD", "Not found.", 404);
@@ -70,7 +73,7 @@ async function handle(req, res) {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("Referrer-Policy", "strict-origin");
-  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.public.blob.vercel-storage.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.googleapis.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.firebaseio.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
+  res.setHeader("Content-Security-Policy", "default-src 'self'; script-src 'self' https://www.googletagmanager.com https://apis.google.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.public.blob.vercel-storage.com https://lh3.googleusercontent.com https://*.google-analytics.com https://*.googletagmanager.com; connect-src 'self' https://*.googleapis.com https://*.firebaseapp.com https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com https://*.firebaseio.com; frame-src 'self' https://*.firebaseapp.com https://accounts.google.com; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'");
   if (HTTPS) res.setHeader("Strict-Transport-Security", "max-age=15552000");
 
   const url = new URL(`http://localhost${req.url}`); // joined, so "//name" stays a path
@@ -105,11 +108,10 @@ server.on("error", (e) => {
 async function start() {
   await ready();
   const payments = paymentsReady(await getSettings(), HTTPS) ? `ON (${LIVE ? "real" : "test"} payments)` : "off, see Settings in the admin panel";
-  const password = await hasPassword();
   server.listen(PORT, HOST, () => {
     if (!fs.existsSync(path.join(ROOT, "dist", "index.html"))) console.log("\nThe pages aren't built yet. Run: npm install, then: npm run build");
     console.log(`\nShop:   ${PUBLIC_URL}\nAdmin:  ${PUBLIC_URL}/admin\nOnline payments: ${payments}`);
-    if (!password) console.log("No admin password yet. Run: node server/set-password.js");
+    if (!ADMIN_EMAILS.size) console.log("No ADMIN_EMAIL set yet. Add ADMIN_EMAIL=... in .env to enable admin login.");
   });
 }
 start().catch((e) => {

@@ -1,6 +1,7 @@
 // Firebase Firestore connection using firebase-admin.
 const fs = require("node:fs");
 const { applicationDefault, cert, getApps, initializeApp } = require("firebase-admin/app");
+const { getAuth } = require("firebase-admin/auth");
 const { getFirestore } = require("firebase-admin/firestore");
 
 function parseServiceAccountJson(raw) {
@@ -46,4 +47,8 @@ function open(config) {
   return firestore;
 }
 
-module.exports = { open };
+function verifyIdToken(idToken) {
+  return getAuth().verifyIdToken(idToken, true);
+}
+
+module.exports = { open, verifyIdToken };

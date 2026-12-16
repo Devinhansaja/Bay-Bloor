@@ -14,7 +14,7 @@ export default defineConfig({
     outDir: here("../dist"),
     emptyOutDir: true,
     target: "es2022",
-    rolldownOptions: { input: { shop: here("index.html"), admin: here("admin.html") } },
+    rolldownOptions: { input: { shop: here("index.html"), admin: here("admin.html"), signin: here("sign-in.html"), signup: here("sign-up.html"), profile: here("profile.html") } },
   },
   server: {
     proxy: { "/api": proxy, "/images": proxy },

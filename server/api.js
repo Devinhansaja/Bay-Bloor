@@ -2,8 +2,9 @@
 //   { method, route, query, header(name), readBody(limit), ip, https, isOwnSite(origin) }
 // and send back the { status, body, headers } returned here.
 const crypto = require("node:crypto");
-const { CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
-const { asArray, commitBatch, db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
+const { ADMIN_EMAILS, CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
+const { asArray, commitBatch, db, ready, getSettings, setSetting, hashToken } = require("./db.js");
+const { verifyIdToken } = require("./database/firestore.js");
 const { HttpError, need } = require("./http.js");
 const {
   cancelUnpaid, cleanMethods, methodSwitches, createCheckout, createManualOrder, handleWebhook, markPaidByHand, methodsFor, paymentChecklist,
@@ -58,13 +59,73 @@ const getToken = (req) => String(req.header("cookie") || "").split(/;\s*/).find(
 const cookie = (req, value, seconds) =>
   ({ "Set-Cookie": `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=${seconds}${req.https ? "; Secure" : ""}` });
 
+async function syncUserRole(decoded, fallbackName = "") {
+  const uid = decoded.uid;
+  const email = String(decoded.email || "").trim().toLowerCase();
+  const ref = db.collection("users").doc(uid);
+  const snap = await ref.get();
+  const existing = snap.exists ? snap.data() : null;
+  const role = ADMIN_EMAILS.has(email) || existing?.role === "admin" ? "admin" : "customer";
+  const name = String(existing?.name || fallbackName || decoded.name || "").trim().slice(0, 120);
+  const photoURL = String(decoded.picture || existing?.photoURL || "").trim().slice(0, 500);
+  const now = Date.now();
+  await ref.set({ email, name, photoURL, role, created_at: existing?.created_at || now, updated_at: now }, { merge: true });
+  return { uid, email, name, photoURL, role };
+}
+
+async function authSync(req) {
+  sameOrigin(req);
+  await limit("auth", req, 20, 15 * MINUTE);
+  const { idToken, name } = await readJson(req);
+  need(typeof idToken === "string" && idToken.length > 0 && idToken.length <= 10_000, "Please sign in.");
+  let decoded;
+  try {
+    decoded = await verifyIdToken(idToken);
+  } catch {
+    throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
+  }
+  const user = await syncUserRole(decoded, typeof name === "string" ? name : "");
+  return reply({ user });
+}
+
+async function authUpdateProfile(req) {
+  sameOrigin(req);
+  await limit("profile", req, 20, 15 * MINUTE);
+  const body = await readJson(req);
+  need(typeof body.idToken === "string" && body.idToken.length > 0 && body.idToken.length <= 10_000, "Please sign in.");
+  let decoded;
+  try {
+    decoded = await verifyIdToken(body.idToken);
+  } catch {
+    throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
+  }
+  const name = typeof body.name === "string" ? body.name.trim().slice(0, 120) : "";
+  need(name.length >= 1, "Please enter your name.");
+
+  const uid = decoded.uid;
+  const ref = db.collection("users").doc(uid);
+  const snap = await ref.get();
+  const existing = snap.exists ? snap.data() : null;
+  const email = String(decoded.email || "").trim().toLowerCase();
+  const role = ADMIN_EMAILS.has(email) || existing?.role === "admin" ? "admin" : "customer";
+  const photoURL = String(decoded.picture || existing?.photoURL || "").trim().slice(0, 500);
+  const now = Date.now();
+  await ref.set({ email, name, photoURL, role, created_at: existing?.created_at || now, updated_at: now }, { merge: true });
+  return reply({ user: { uid, email, name, photoURL, role } });
+}
+
 async function signIn(req) {
   await limit("login", req, 8, 15 * MINUTE);
-  need(await hasPassword(), CLOUD
-    ? "No admin password yet. Add ADMIN_PASSWORD (10 or more characters) in Vercel, then redeploy."
-    : "No admin password yet. Run: node server/set-password.js", 403);
-  const { password } = await readJson(req);
-  need(typeof password === "string" && password.length <= 200 && (await checkPassword(password)), "Wrong password.", 401);
+  const { idToken } = await readJson(req);
+  need(typeof idToken === "string" && idToken.length > 0 && idToken.length <= 10_000, "Please sign in with your email and password.");
+  let decoded;
+  try {
+    decoded = await verifyIdToken(idToken);
+  } catch {
+    throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
+  }
+  const user = await syncUserRole(decoded);
+  need(user.role === "admin", "Access denied. Only administrator accounts can access the admin panel.", 403);
 
   const now = Date.now();
   const [expiredSessions, expiredLimits] = await Promise.all([
@@ -75,14 +136,28 @@ async function signIn(req) {
   if (deletes.length) await commitBatch(deletes);
 
   const token = crypto.randomBytes(32).toString("base64url");
-  await db.collection("sessions").doc(hashToken(token)).set({ expires: now + SESSION_MS });
+  await db.collection("sessions").doc(hashToken(token)).set({ expires: now + SESSION_MS, email: user.email, uid: user.uid, role: "admin" });
   return reply({ ok: true }, cookie(req, token, SESSION_MS / 1000));
+}
+
+async function checkResetEmail(req) {
+  await limit("reset", req, 5, 15 * MINUTE);
+  need(ADMIN_EMAILS.size > 0, "Admin email is not configured. Set ADMIN_EMAIL in .env (or Vercel Environment Variables).", 403);
+  const body = await readJson(req);
+  const email = typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  need(email && email.length <= 200, "Please enter your email address.");
+  need(ADMIN_EMAILS.has(email), "Access denied. Only authorized administrator emails can change the password.", 403);
+  return reply({ ok: true });
 }
 
 async function requireAdmin(req) {
   const token = getToken(req);
   const snap = token ? await db.collection("sessions").doc(hashToken(token)).get() : null;
-  need(snap?.exists && snap.data().expires > Date.now(), "Please sign in.", 401);
+  const data = snap?.exists ? snap.data() : null;
+  if (!data || data.expires <= Date.now() || data.role !== "admin") throw new HttpError(401, "Please sign in.");
+  if (ADMIN_EMAILS.has(data.email)) return;
+  const userSnap = data.uid ? await db.collection("users").doc(data.uid).get() : null;
+  need(userSnap?.exists && userSnap.data().role === "admin", "Please sign in.", 401);
 }
 
 function parseAddress(address) {
@@ -147,12 +222,20 @@ async function admin(req, route) {
   const { method } = req;
   if (method !== "GET") sameOrigin(req);
   if (route === "/login" && method === "POST") return signIn(req);
+  if (route === "/reset-password" && method === "POST") return checkResetEmail(req);
   await requireAdmin(req);
 
   if (route === "/logout" && method === "POST") {
     const token = getToken(req);
     if (token) await db.collection("sessions").doc(hashToken(token)).delete();
     return reply({ ok: true }, cookie(req, "", 0));
+  }
+  if (route === "/sessions/revoke-others" && method === "POST") {
+    const currentId = hashToken(getToken(req));
+    const snap = await db.collection("sessions").select().get();
+    const ops = snap.docs.filter((d) => d.id !== currentId).map((d) => (b) => b.delete(d.ref));
+    if (ops.length) await commitBatch(ops);
+    return reply({ ok: true });
   }
   if (route === "/data" && method === "GET") return reply(await adminData(req));
   if (route === "/settings" && method === "PUT") {
@@ -306,6 +389,8 @@ async function route(req) {
   }
 
   if (path.startsWith("/api/admin/")) return admin(req, path.slice("/api/admin".length));
+  if (path === "/api/auth/sync" && method === "POST") return authSync(req);
+  if (path === "/api/auth/profile" && method === "PUT") return authUpdateProfile(req);
   if (path === "/api/stripe/webhook" && method === "POST") {
     await handleWebhook(await req.readBody(1_000_000), req.header("stripe-signature"));
     return reply({ received: true });
