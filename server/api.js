@@ -77,7 +77,7 @@ async function syncUserRole(decoded, fallbackName = "") {
 
 async function authSync(req) {
   sameOrigin(req);
-  await limit("auth", req, 20, 15 * MINUTE);
+  await limit("auth", req, 120, 15 * MINUTE);
   const { idToken, name } = await readJson(req);
   need(typeof idToken === "string" && idToken.length > 0 && idToken.length <= 10_000, "Please sign in.");
   let decoded;
@@ -122,7 +122,7 @@ async function authUpdateProfile(req) {
 }
 
 async function signIn(req) {
-  await limit("login", req, 8, 15 * MINUTE);
+  await limit("login", req, 30, 15 * MINUTE);
   const { idToken } = await readJson(req);
   need(typeof idToken === "string" && idToken.length > 0 && idToken.length <= 10_000, "Please sign in with your email and password.");
   let decoded;

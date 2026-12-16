@@ -104,14 +104,19 @@ export default function AuthPage({ initialMode }) {
           usedToken = await fbUser.getIdToken(true);
           ({ user: synced } = await sendJson("POST", "/api/auth/sync", { idToken: usedToken, name: fbUser.displayName || "" }));
         }
-        if (initialMode === "login" && synced.role === "admin") {
+        if (initialMode === "login") {
           redirecting.current = true;
-          try {
-            await sendJson("POST", "/api/admin/login", { idToken: usedToken });
-            location.replace("/admin");
+          if (synced.role === "admin") {
+            try {
+              await sendJson("POST", "/api/admin/login", { idToken: usedToken });
+              location.replace("/admin");
+              return;
+            } catch {
+              redirecting.current = false;
+            }
+          } else {
+            location.replace("/");
             return;
-          } catch {
-            redirecting.current = false;
           }
         }
         setUser(synced);
