@@ -39,7 +39,7 @@ function SettingsForm({ settings, refresh }) {
       <label>Canada delivery fee (CAD)
         <span className="prefix-input"><span>CA$</span>
           <input name="shipping" type="number" min="0" max="1000" step="0.01" required
-            placeholder="15.00" value={shipping} onChange={(e) => setShipping(e.target.value)} />
+            placeholder="10.00" value={shipping} onChange={(e) => setShipping(e.target.value)} />
         </span>
       </label>
       <label>USA delivery fee (CAD)

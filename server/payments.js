@@ -134,7 +134,7 @@ const CANADA_TAX = {
   YT: { rate: 0.05, label: "GST (5%)" },
 };
 
-const DEFAULT_SHIPPING = { CA: 1500, US: 2500, INTL: 4500 };
+const DEFAULT_SHIPPING = { CA: 1000, US: 2500, INTL: 4500 };
 
 function shippingCentsFor(settings, country = "CA") {
   if (country === "CA") return Number.isInteger(settings.shipping_cents) ? settings.shipping_cents : DEFAULT_SHIPPING.CA;
