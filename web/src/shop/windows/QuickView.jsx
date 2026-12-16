@@ -17,7 +17,7 @@ function Choices({ options, selected, onChoose }) {
 
 function details(p) {
   const shipping = p.shipping ?? null;
-  const delivery = !hasPrice(p) || shipping === null ? "" : shipping === 0 ? "Free delivery within Canada" : `Delivery ${money(shipping)} each`;
+  const delivery = !hasPrice(p) || shipping === null ? "" : shipping === 0 ? "Free delivery" : `Delivery ${money(shipping)} each`;
   return [p.tagNo && `Item #${p.tagNo}`, delivery].filter(Boolean).join(" · ");
 }
 

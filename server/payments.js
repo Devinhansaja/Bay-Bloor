@@ -260,24 +260,34 @@ function cleanMethods(b) {
   return { etransfer_email: etransfer, paypal_me: paypal, methods_on: on };
 }
 
-/** Checks the name, contact details and Canadian delivery address a customer typed. */
+/** Checks the name, contact details and worldwide delivery address a customer typed. */
 function cleanCustomer(b) {
   const text = (v, max) => (typeof v === "string" ? v.trim().replace(/\s+/g, " ").slice(0, max) : "");
   const a = b && typeof b.address === "object" && b.address ? b.address : {};
-  const postal = text(a.postal_code, 7).toUpperCase().replace(" ", "");
+  const country = text(a.country || "CA", 2).toUpperCase();
+  need(/^[A-Z]{2}$/.test(country), "Please choose your country.");
+  const isCanada = country === "CA";
+  const rawPostal = text(a.postal_code, 20);
+  const caPostal = rawPostal.toUpperCase().replace(/\s+/g, "");
+  const state = isCanada ? text(a.state, 2).toUpperCase() : text(a.state, 60);
   const c = {
     name: text(b?.name, 100), email: text(b?.email, 200).toLowerCase(), phone: text(b?.phone, 30),
     address: {
       line1: text(a.line1, 120), line2: text(a.line2, 120), city: text(a.city, 80),
-      state: text(a.state, 2).toUpperCase(), postal_code: `${postal.slice(0, 3)} ${postal.slice(3)}`, country: "CA",
+      state, postal_code: isCanada ? `${caPostal.slice(0, 3)} ${caPostal.slice(3)}` : rawPostal, country,
     },
   };
   need(c.name.length >= 2, "Please enter your name.");
   need(EMAIL_RE.test(c.email), "Please enter a valid email address.");
   need(/^[+(\d][\d\s().-]{6,28}$/.test(c.phone), "Please enter a valid phone number.");
   need(c.address.line1.length >= 3 && c.address.city.length >= 2, "Please enter your delivery address.");
-  need(PROVINCES.includes(c.address.state), "Please choose your province.");
-  need(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(postal), "Please enter a valid postal code, such as M5X 1C7.");
+  if (isCanada) {
+    need(PROVINCES.includes(c.address.state), "Please choose your province.");
+    need(/^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(caPostal), "Please enter a valid postal code, such as M5X 1C7.");
+  } else {
+    need(c.address.state.length >= 1, "Please enter your state, province or region.");
+    need(/^[A-Za-z0-9][A-Za-z0-9\s-]{1,19}$/.test(rawPostal), "Please enter a valid postal or ZIP code.");
+  }
   return c;
 }
 

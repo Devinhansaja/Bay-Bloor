@@ -5,22 +5,39 @@ import { toast } from "../../shared/toast.jsx";
 
 /** Every way to pay, in the order shown: [id, name, short line, what happens next]. The shop only lists the ones switched on in the admin panel. */
 export const METHODS = [
-  ["card", "Card, Apple Pay or Google Pay", "Visa, Mastercard, American Express and more.",
-    "After you place the order you'll go to Stripe's secure payment page to pay by card, Apple Pay or Google Pay. Your card details are never stored on our website."],
+  ["card", "Credit or Debit Card", "Visa, Mastercard, American Express and more.",
+    "After you place the order you'll complete payment securely by card. Your card details are never stored on our website."],
   ["etransfer", "Interac e-Transfer", "Send the total from your bank.",
     "Place the order, then send the total by Interac e-Transfer from your bank's app. We'll show you the email address and your order number to write in the message. Your order is prepared once the payment arrives."],
   ["paypal", "PayPal", "Pay with your PayPal account.",
     "Place the order, then pay the total with PayPal. A button with the amount filled in opens on the next screen. Your order is prepared once the payment arrives."],
   ["later", "Pay later", "Order now, pay when we contact you.",
-    "Place the order now and nothing is charged. We'll contact you by email or phone to confirm your order and arrange payment."],
+    "Place the order now and nothing is charged. We'll contact you by email to confirm your order and arrange payment."],
 ];
 const PROVINCES = [
   ["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"],
   ["NS", "Nova Scotia"], ["NT", "Northwest Territories"], ["NU", "Nunavut"], ["ON", "Ontario"], ["PE", "Prince Edward Island"],
   ["QC", "Quebec"], ["SK", "Saskatchewan"], ["YT", "Yukon"],
 ];
+const COUNTRY_CODES = [
+  "AF","AL","DZ","AD","AO","AG","AR","AM","AU","AT","AZ","BS","BH","BD","BB","BY","BE","BZ","BJ","BT","BO","BA","BW","BR","BN","BG","BF","BI",
+  "KH","CM","CA","CV","CF","TD","CL","CN","CO","KM","CG","CD","CR","CI","HR","CU","CY","CZ","DK","DJ","DM","DO","EC","EG","SV","GQ","ER","EE",
+  "SZ","ET","FJ","FI","FR","GA","GM","GE","DE","GH","GR","GD","GT","GN","GW","GY","HT","HN","HK","HU","IS","IN","ID","IR","IQ","IE","IL","IT",
+  "JM","JP","JO","KZ","KE","KI","KW","KG","LA","LV","LB","LS","LR","LY","LI","LT","LU","MO","MG","MW","MY","MV","ML","MT","MH","MR","MU","MX",
+  "FM","MD","MC","MN","ME","MA","MZ","MM","NA","NR","NP","NL","NZ","NI","NE","NG","KP","MK","NO","OM","PK","PW","PS","PA","PG","PY","PE","PH",
+  "PL","PT","QA","RO","RU","RW","KN","LC","VC","WS","SM","ST","SA","SN","RS","SC","SL","SG","SK","SI","SB","SO","ZA","KR","SS","ES","LK","SD",
+  "SR","SE","CH","SY","TW","TJ","TZ","TH","TL","TG","TO","TT","TN","TR","TM","TV","UG","UA","AE","GB","US","UY","UZ","VU","VA","VE","VN","YE",
+  "ZM","ZW",
+];
+const regionNames = typeof Intl !== "undefined" && Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+const COUNTRIES = [
+  ["CA", "Canada"],
+  ...COUNTRY_CODES.filter((c) => c !== "CA")
+    .map((code) => [code, regionNames?.of(code) || code])
+    .sort((a, b) => a[1].localeCompare(b[1])),
+];
 export const DETAILS_KEY = "bayandbloor-details";
-const blankDetails = { name: "", email: "", phone: "", line1: "", line2: "", city: "", state: "ON", postal_code: "" };
+const blankDetails = { name: "", email: "", phone: "", country: "CA", line1: "", line2: "", city: "", state: "ON", postal_code: "" };
 
 export function loadDetails() {
   try { return { ...blankDetails, ...JSON.parse(localStorage.getItem(DETAILS_KEY)) }; } catch { return blankDetails; }
@@ -34,25 +51,40 @@ function Field({ label, wide, ...props }) {
   return <label className={cx("pay-field", wide && "wide")}>{label}<input {...props} /></label>;
 }
 
-/** Name, contact and delivery address. */
+/** Name, contact and delivery address (worldwide). */
 export function DetailsForm({ details, setDetails }) {
   const set = (name) => (e) => setDetails({ ...details, [name]: e.target.value });
+  const isCanada = (details.country || "CA") === "CA";
+  const onCountry = (e) => {
+    const next = e.target.value;
+    setDetails({ ...details, country: next, state: next === "CA" ? "ON" : (isCanada ? "" : details.state) });
+  };
   return (
     <div className="pay-details">
       <Field label="Full name *" wide required maxLength="100" autoComplete="name" value={details.name} onChange={set("name")} />
       <Field label="Email address *" type="email" required maxLength="200" autoComplete="email" value={details.email} onChange={set("email")} />
       <Field label="Phone *" type="tel" required maxLength="30" autoComplete="tel" value={details.phone} onChange={set("phone")} />
-      <p className="pay-country wide">Country: <b>Canada</b></p>
+      <label className="pay-field wide">Country / Region *
+        <select required autoComplete="country" value={details.country || "CA"} onChange={onCountry}>
+          {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+        </select>
+      </label>
       <Field label="Street address *" wide required maxLength="120" autoComplete="address-line1" placeholder="House number and street name"
         value={details.line1} onChange={set("line1")} />
       <Field label="Apartment, suite, unit (optional)" wide maxLength="120" autoComplete="address-line2" value={details.line2} onChange={set("line2")} />
       <Field label="Town / City *" required maxLength="80" autoComplete="address-level2" value={details.city} onChange={set("city")} />
-      <label className="pay-field">Province *
-        <select required autoComplete="address-level1" value={details.state} onChange={set("state")}>
-          {PROVINCES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        </select>
-      </label>
-      <Field label="Postal code *" required maxLength="7" autoComplete="postal-code" placeholder="M5X 1C7" value={details.postal_code} onChange={set("postal_code")} />
+      {isCanada ? (
+        <label className="pay-field">Province *
+          <select required autoComplete="address-level1" value={details.state} onChange={set("state")}>
+            {PROVINCES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
+          </select>
+        </label>
+      ) : (
+        <Field label="State / Province / Region *" required maxLength="60" autoComplete="address-level1" placeholder="State or region"
+          value={details.state} onChange={set("state")} />
+      )}
+      <Field label={isCanada ? "Postal code *" : "Postal / ZIP code *"} required maxLength={isCanada ? 7 : 20} autoComplete="postal-code"
+        placeholder={isCanada ? "M5X 1C7" : "Postal / ZIP code"} value={details.postal_code} onChange={set("postal_code")} />
     </div>
   );
 }

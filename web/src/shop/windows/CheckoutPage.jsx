@@ -31,7 +31,7 @@ function OrderTable({ cart, byId, subtotal, delivery }) {
       </tbody>
       <tfoot>
         <tr><th>Subtotal</th><td>{money(subtotal)}</td></tr>
-        <tr><th>Delivery within Canada</th><td>{delivery === null ? "We'll confirm it" : delivery === 0 ? "Free" : money(delivery)}</td></tr>
+        <tr><th>Delivery</th><td>{delivery === null ? "We'll confirm it" : delivery === 0 ? "Free" : money(delivery)}</td></tr>
         <tr className="co-total"><th>Total</th><td>{delivery === null ? `${money(subtotal)} + delivery` : money(subtotal + delivery)}</td></tr>
       </tfoot>
     </table>
@@ -174,8 +174,8 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
     }
     setLoading(true);
     try {
-      const { line1, line2, city, state, postal_code, ...person } = details;
-      const customer = { ...person, address: { line1, line2, city, state, postal_code } };
+      const { line1, line2, city, state, postal_code, country, ...person } = details;
+      const customer = { ...person, address: { line1, line2, city, state, postal_code, country: country || "CA" } };
       if (card) {
         const data = await send("/api/checkout", isMonerisCard ? { items: cart, note: note.trim(), customer } : { items: cart, note: note.trim() });
         if (data.provider === "moneris") {
