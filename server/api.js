@@ -251,7 +251,7 @@ async function admin(req, route) {
 /* ---------- Shop ---------- */
 async function checkout(req) {
   sameOrigin(req);
-  await limit("checkout", req, 20, 10 * MINUTE);
+  await limit("checkout", req, 6, 15 * MINUTE);
   const settings = await getSettings();
   need(paymentsReady(settings, req.https), "Online payment isn't available right now.", 503);
   const body = await readJson(req);
@@ -272,7 +272,7 @@ async function monerisReceipt(req) {
 /** An order paid by e-Transfer, PayPal or later. The admin marks it as paid when the money arrives. */
 async function orderRequest(req) {
   sameOrigin(req);
-  await limit("checkout", req, 20, 10 * MINUTE);
+  await limit("checkout", req, 8, 15 * MINUTE);
   return reply(await createManualOrder(await readJson(req), await getSettings(), req.https));
 }
 
