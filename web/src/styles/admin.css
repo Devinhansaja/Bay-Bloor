@@ -19,7 +19,7 @@
 }
 [data-theme="night"] img { filter: brightness(.82) sepia(.18); }
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-body { font: 14px/1.5 "DM Sans", system-ui, sans-serif; color: var(--ink); background: var(--bg); }
+body { font: 14px/1.5 "DM Sans", system-ui, sans-serif; color: var(--ink); background: var(--bg); overflow-x: clip; }
 [hidden] { display: none !important; }
 button, input, select, textarea { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; }
@@ -237,6 +237,26 @@ dialog[open]::backdrop { animation: fade .3s; }
   .filters { flex-direction: column; }
   .filters select { width: 100%; }
   .grid { grid-template-columns: 1fr 1fr; gap: 10px; }
+}
+@media (max-width: 640px) {
+  .app > main { padding: 18px 14px 90px; }
+  section > header { flex-wrap: wrap; gap: 10px; margin-bottom: 16px; }
+  h1 { font-size: 26px; }
+  dialog { width: 96vw; max-height: 94dvh; padding: 18px 16px; border-radius: 14px; }
+  dialog footer { flex-wrap: wrap; }
+  .two { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  input:not([type="checkbox"], [type="radio"], [type="file"]), select, textarea { font-size: 16px; }
+  .size-pick { min-height: 40px; padding: 8px 14px; }
+  .add-row { flex-wrap: wrap; }
+  .add-row > input { flex: 1 1 180px; }
+  .new-cat .add-row select { max-width: 100%; width: 100%; }
+  .cat-picks { grid-template-columns: minmax(0, 1fr); }
+  .order summary { padding: 12px 14px; gap: 8px 10px; }
+  .order-body { padding: 14px; gap: 18px; }
+  .card { padding: 16px 14px; }
+  .photo.gallery-photo, .photo.gallery-photo img { width: 100%; max-width: 240px; height: auto; }
+  .promo-item { flex-direction: column; align-items: stretch; }
+  .promo-item img, .promo-icon { width: 100%; height: 150px; }
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 
