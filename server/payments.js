@@ -57,14 +57,9 @@ async function checkBag(lines, note, settings) {
     need(stockQty !== 0, `${row.name} is sold out. Please remove it from your bag.`, 409);
     need(stockQty === null || wanted.get(row.id) <= stockQty, `Only ${stockQty} of ${row.name} left. Please change the quantity in your bag.`, 409);
 
-<<<<<<< HEAD
-    const parsedSizes = JSON.parse(row.sizes);
+    const parsedSizes = asArray(row.sizes);
     const sizes = parsedSizes.length ? parsedSizes : ["S", "M", "L", "XL", "XXL"];
-    const colours = JSON.parse(row.colours);
-=======
-    const sizes = asArray(row.sizes);
     const colours = asArray(row.colours);
->>>>>>> main
     const colour = colours.length === 1 ? colours[0] : line.colour;
     need(!colours.length || colours.includes(colour), `Please choose a colour for ${row.name} again.`, 409);
     if (!parsedSizes.length && !sizes.includes(line.size)) needsNote = true;
@@ -74,13 +69,8 @@ async function checkBag(lines, note, settings) {
     else ownShipping += row.shipping_cents * line.qty;
     subtotal += row.price_cents * line.qty;
     return {
-<<<<<<< HEAD
       id: row.id, name: row.name, size: sizes.includes(line.size) ? line.size : "See note", qty: line.qty, price: row.price_cents,
-      colour: colours.length ? colour : "", tagNo: row.tag_no,
-=======
-      id: row.id, name: row.name, size: sizes.length ? line.size : "See note", qty: line.qty, price: row.price_cents,
       colour: colours.length ? colour : "", tagNo: row.tag_no || "",
->>>>>>> main
     };
   });
   need(!needsNote || note.length >= 2, "Please tell us your preferred size and colour.");

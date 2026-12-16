@@ -273,20 +273,37 @@ async function orderState(req) {
   return reply({ id: order.id, payment: order.payment }); // no personal details here
 }
 
+async function starterReply(path, get) {
+  if (!get) return null;
+  if (path === "/api/products") return reply(await shopProducts(null));
+  if (path === "/api/config") return reply({ payments: false, shipping: null, tax: false });
+  if (path === "/api/promos") return reply([]);
+  if (path === "/api/gallery") return reply(await liveGallery(null));
+  if (path === "/api/categories") return reply(await allCategories(null));
+  return null;
+}
+
 async function route(req) {
   const { method, route: path } = req;
   const get = method === "GET" || method === "HEAD";
 
   if (!DATABASE_READY) {
-    // Before Firebase Firestore is configured: the shop still shows starter products.
-    if (path === "/api/products" && get) return reply(await shopProducts());
-    if (path === "/api/config" && get) return reply({ payments: false, shipping: null, tax: false });
-    if (path === "/api/promos" && get) return reply([]);
-    if (path === "/api/gallery" && get) return reply(await liveGallery());
-    if (path === "/api/categories" && get) return reply(await allCategories(null));
+    // Before Firebase Firestore is configured: the shop still shows starter products, categories and gallery.
+    const fallback = await starterReply(path, get);
+    if (fallback) return fallback;
     throw new HttpError(503, "Firebase Firestore is not connected yet. Add your service account key to .env (or Vercel) and restart.");
   }
-  await ready();
+
+  try {
+    await ready();
+  } catch (e) {
+    const fallback = await starterReply(path, get);
+    if (fallback) {
+      console.error(`${method} ${path}: Firestore unavailable, serving starter data (${e.message})`);
+      return fallback;
+    }
+    throw e;
+  }
 
   if (path.startsWith("/api/admin/")) return admin(req, path.slice("/api/admin".length));
   if (path === "/api/stripe/webhook" && method === "POST") {

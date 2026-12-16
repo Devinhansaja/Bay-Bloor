@@ -7,7 +7,15 @@ const { STARTER_GALLERY } = require("./gallery-seed.js");
 const starterProducts = require("./starter-products.json");
 
 let db = null; // stays empty until Firebase Firestore credentials are configured
-if (DATABASE_READY) db = require("./database/firestore.js").open(config);
+let initError = null;
+if (DATABASE_READY) {
+  try {
+    db = require("./database/firestore.js").open(config);
+  } catch (e) {
+    initError = e;
+    console.error(`Firebase Firestore init failed: ${e.message}`);
+  }
+}
 
 // Raise this when starter data / migrations change.
 const VERSION = 7;
@@ -146,7 +154,9 @@ async function addStarterGallery() {
 
 async function prepare() {
   if (!db) {
-    throw new Error("Firebase Firestore is not configured. Save firebase-service-account.json in the project root or set FIREBASE_* variables in .env.");
+    throw new Error(initError
+      ? `Firebase Firestore failed to initialize: ${initError.message}`
+      : "Firebase Firestore is not configured. Save firebase-service-account.json in the project root or set FIREBASE_* variables in .env.");
   }
   const settings = await getSettings();
   if (settings.version === VERSION && settings.seeded && settings.categories_seeded && settings.gallery_seeded) return;

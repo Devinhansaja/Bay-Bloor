@@ -14,8 +14,8 @@ async function allGallery() {
 }
 
 /** What the shop shows: the visible photos, in order. */
-async function liveGallery() {
-  if (!db) return STARTER_GALLERY;
+async function liveGallery(from = db) {
+  if (!from) return STARTER_GALLERY;
   const snap = await db.collection("gallery").get();
   return snap.docs
     .map((d) => ({ id: d.id, ...d.data() }))

@@ -29,8 +29,8 @@ async function allProductRows() {
   return snap.docs.map((d) => ({ id: d.id, ...d.data() })).sort(bySortThenId);
 }
 
-async function shopProducts() {
-  if (!db) return starterProducts;
+async function shopProducts(from = db) {
+  if (!from) return starterProducts;
   return (await allProductRows()).filter((r) => Boolean(r.visible)).map(toShopProduct);
 }
 
