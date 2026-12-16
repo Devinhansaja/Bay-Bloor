@@ -259,6 +259,10 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
 
   async function onSubmit(e) {
     e.preventDefault();
+    if (!values.tags.some((t) => t !== "featured")) {
+      setError("Please select at least one category.");
+      return;
+    }
     const { qty, showWas, was, ...rest } = values;
     const allSizes = addItems(sizes, sizeText); // include a custom size typed but not added yet
     const allColours = addItems(colours, colourText); // include a colour typed but not added yet
@@ -341,7 +345,7 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
         </label>
         <Colours colours={colours} setColours={setColours} text={colourText} setText={setColourText} />
         <fieldset>
-          <legend><span className="field-head">Categories <Opt /></span></legend>
+          <legend><span className="field-head">Categories <Req /></span></legend>
           <label className="check featured-check">
             <input type="checkbox" checked={values.tags.includes("featured")} onChange={() => toggleTag("featured")} />
             Featured (shown first in the shop)

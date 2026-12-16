@@ -78,9 +78,12 @@ async function cleanProduct(b, old = null) {
   const shipping = empty(b.shipping) ? null : Math.round(Number(b.shipping) * 100);
   need(shipping === null || (Number.isSafeInteger(shipping) && shipping >= 0 && shipping <= 100_000), "Enter a shipping cost from CAD 0 to CAD 1,000, or leave it empty.");
 
+  const cleanTags = [...new Set(list(b.tags))].filter((t) => tags.has(t));
+  need(cleanTags.some((t) => t !== "featured"), "Please select at least one category.");
+
   return {
     name, description: text(b.desc, 1000), price_cents: cents, photos,
-    sizes: options(b.sizes), tags: [...new Set(list(b.tags))].filter((t) => tags.has(t)),
+    sizes: options(b.sizes), tags: cleanTags,
     in_stock: b.inStock !== false, visible: b.visible !== false,
     tag_no: tagNo, colours: options(b.colours), shipping_cents: shipping, was_cents: was,
     // Left out when it wasn't edited, so saving a product can't undo a sale made meanwhile.
