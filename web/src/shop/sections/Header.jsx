@@ -64,6 +64,9 @@ export default function Header({ onOpenCart }) {
         <button className="icon-btn" id="cartBtn" aria-label="Open shopping bag" onClick={onOpenCart}>
           <Icon name="bag" /><Badge id="cartCount" count={cartCount} />
         </button>
+        <a className="icon-btn admin-login-btn" href="/admin" aria-label="Admin login" title="Admin login">
+          <Icon name="user" />
+        </a>
       </div>
     </header>
   );

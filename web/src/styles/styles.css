@@ -63,6 +63,9 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .icon-btn { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; font-size: 17px; }
 .icon-btn:hover { background: rgb(255 255 255 / .8); }
 .badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; border-radius: 9px; background: var(--ink); color: var(--white); font-size: 10px; display: grid; place-items: center; }
+@media (min-width: 1400px) {
+  .admin-login-btn { position: absolute; right: clamp(14px, 2vw, 28px); top: 50%; translate: 0 -50%; }
+}
 .menu-toggle { display: none; }
 
 /* Hero */
