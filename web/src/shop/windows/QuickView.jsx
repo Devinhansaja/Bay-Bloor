@@ -3,7 +3,7 @@ import Dialog from "../../shared/Dialog.jsx";
 import { cx, money, pad } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { NO_SIZE, coloursOf, hasPrice, photoOf, photoUrl } from "../catalogue.js";
+import { coloursOf, hasPrice, photoOf, photoUrl, sizesOf } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
 import Price from "../Price.jsx";
 
@@ -22,10 +22,11 @@ function details(p) {
 }
 
 /** The words and options. It starts fresh for each product. */
-function ProductInfo({ product: p, image, activePhoto, onPhoto }) {
+function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
   const { products, addToCart, askPrice, openProduct } = useShop();
+  const sizes = sizesOf(p);
   const colours = coloursOf(p);
-  const [size, setSize] = useState(p.sizes.length ? onlyOption(p.sizes) : NO_SIZE);
+  const [size, setSize] = useState(onlyOption(sizes));
   const [colour, setColour] = useState(onlyOption(colours));
   const soldOut = p.inStock === false;
   const ask = !soldOut && !hasPrice(p);
@@ -34,16 +35,21 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto }) {
   const gallery = p.photos.length > 1;
   const similar = gallery ? [] : products.filter((o) => o !== p && o.tags.some((t) => t !== "featured" && p.tags.includes(t))).slice(0, 4);
 
-  const onAdd = () => {
-    if (ask) askPrice(p);
-    else if (!size) toast("Please select a size first");
-    else if (colours.length && !colour) toast("Please select a colour first");
-    else addToCart(p, { size, colour, image: image.current });
+  const validate = () => {
+    if (!size) { toast("Please select a size first"); return false; }
+    if (colours.length && !colour) { toast("Please select a colour first"); return false; }
+    return true;
   };
 
-  let sizeHelp = "Type your size and colour in your bag before you order.";
-  if (!hasPrice(p)) sizeHelp = "Ask us about sizes.";
-  else if (colours.length) sizeHelp = "Type your size in your bag before you order.";
+  const onAdd = () => {
+    if (ask) askPrice(p);
+    else if (validate()) addToCart(p, { size, colour, image: image.current });
+  };
+
+  const onBuy = () => {
+    if (!validate()) return;
+    if (addToCart(p, { size, colour, image: image.current, silent: true })) onBuyNow?.();
+  };
 
   return (
     <div className="qv-info">
@@ -62,9 +68,9 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto }) {
       )}
       <p className="qv-price"><Price product={p} /></p>
       <p className="qv-meta">{details(p)}</p>
-      <h4>{p.sizes.length > 1 ? "Select Size" : "Size"}</h4>
+      <h4>{sizes.length > 1 ? "Select Size" : "Size"}</h4>
       <div className="sizes">
-        {p.sizes.length ? <Choices options={p.sizes} selected={size} onChoose={setSize} /> : <span>{sizeHelp}</span>}
+        <Choices options={sizes} selected={size} onChoose={setSize} />
       </div>
       {colours.length > 0 && (
         <div>
@@ -72,9 +78,16 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto }) {
           <div className="sizes"><Choices options={colours} selected={colour} onChoose={setColour} /></div>
         </div>
       )}
-      <button className="add-round" id="qvAdd" disabled={soldOut} aria-label={ask ? "Ask for the price by email" : undefined} onClick={onAdd}>
-        {soldOut ? "SOLD OUT" : ask ? "ASK" : "ADD"}
-      </button>
+      <div className="qv-actions">
+        <button className="qv-btn qv-add" id="qvAdd" disabled={soldOut} aria-label={ask ? "Ask for the price by email" : undefined} onClick={onAdd}>
+          {soldOut ? "Sold Out" : ask ? "Ask for Price" : "Add to Bag"}
+        </button>
+        {!soldOut && !ask && (
+          <button className="qv-btn qv-buy" id="qvBuy" onClick={onBuy}>
+            Buy Now
+          </button>
+        )}
+      </div>
       {p.desc && <p id="qvDesc">{p.desc}</p>}
       {!gallery && similar.length > 0 && (
         <>
@@ -104,14 +117,15 @@ function Photo({ photo, name, image }) {
   );
 }
 
-export default function QuickView() {
-  const { products, byId, quick, openProduct, closeProduct } = useShop();
+export default function QuickView({ onBuyNow }) {
+  const { byId, quick, closeProduct } = useShop();
   const image = useRef(null);
   const [picked, setPicked] = useState({ visit: 0, photo: "" });
   const product = byId.get(quick.id);
-  const index = products.indexOf(product);
-  const photo = product && (picked.visit === quick.visit ? picked.photo : photoOf(product));
-  const go = (step) => openProduct(products[(index + step + products.length) % products.length].id);
+  const photos = product ? (product.photos.length ? product.photos : [photoOf(product)]) : [];
+  const photo = product && (picked.visit === quick.visit ? picked.photo : photos[0]);
+  const photoIndex = Math.max(0, photos.indexOf(photo));
+  const go = (step) => setPicked({ visit: quick.visit, photo: photos[(photoIndex + step + photos.length) % photos.length] });
 
   return (
     <Dialog open={quick.open} onClose={closeProduct} className="modal quick" id="quick" aria-labelledby="qvName">
@@ -119,14 +133,16 @@ export default function QuickView() {
       {product && (
         <>
           <ProductInfo key={quick.visit} product={product} image={image} activePhoto={photo}
-            onPhoto={(next) => setPicked({ visit: quick.visit, photo: next })} />
+            onPhoto={(next) => setPicked({ visit: quick.visit, photo: next })} onBuyNow={onBuyNow} />
           <div className="qv-stage">
             <Photo photo={photo} name={product.name} image={image} />
-            <div className="qv-nav">
-              <button aria-label="Previous product" onClick={() => go(-1)}>‹</button>
-              <span>{pad(index + 1)} / {pad(products.length)}</span>
-              <button aria-label="Next product" onClick={() => go(1)}>›</button>
-            </div>
+            {photos.length > 1 && (
+              <div className="qv-nav">
+                <button aria-label="Previous photo" onClick={() => go(-1)}>‹</button>
+                <span>{pad(photoIndex + 1)} / {pad(photos.length)}</span>
+                <button aria-label="Next photo" onClick={() => go(1)}>›</button>
+              </div>
+            )}
           </div>
         </>
       )}
