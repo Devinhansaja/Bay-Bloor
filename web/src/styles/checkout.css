@@ -107,6 +107,7 @@
 .co-place { width: 100%; margin-top: 18px; }
 .co-done { max-width: 560px; margin: 0 auto; padding: 40px var(--pad) 70px; }
 .co-done h2 { font: 500 28px / 1.2 var(--serif); }
+.moneris-host { max-width: 680px; min-height: 540px; margin: 20px auto 48px; padding-inline: var(--pad); }
 
 @media (max-width: 860px) {
   .co-grid { grid-template-columns: minmax(0, 1fr); padding-top: 20px; }

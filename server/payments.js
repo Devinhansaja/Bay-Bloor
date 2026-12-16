@@ -1,9 +1,39 @@
-// Stripe Checkout. Prices come from the database, and only Stripe can say that an order is paid.
+// Card Checkout (Moneris Checkout v2 or Stripe Checkout). Prices come from the database, and only the gateway can mark an order paid.
 const crypto = require("node:crypto");
-const { CLOUD, LIVE, STRIPE_API, STRIPE_HOOK, STRIPE_KEY } = require("./config.js");
+const {
+  CLOUD, LIVE, MONERIS_API_TOKEN, MONERIS_CHECKOUT_ID, MONERIS_CONFIGURED, MONERIS_ENV, MONERIS_READY, MONERIS_STORE_ID,
+  STRIPE_API, STRIPE_HOOK, STRIPE_KEY,
+} = require("./config.js");
 const { asArray, db } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const { MAX_PER_ORDER } = require("./products.js");
+
+const cardProvider = () => (MONERIS_CONFIGURED ? "moneris" : STRIPE_KEY ? "stripe" : null);
+
+async function monerisRequest(payload) {
+  const endpoint = MONERIS_ENV === "qa"
+    ? "https://gatewayt.moneris.com/chktv2/request/request.php"
+    : "https://gateway.moneris.com/chktv2/request/request.php";
+  const r = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify({
+      store_id: MONERIS_STORE_ID,
+      api_token: MONERIS_API_TOKEN,
+      checkout_id: MONERIS_CHECKOUT_ID,
+      environment: MONERIS_ENV,
+      ...payload,
+    }),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok || !data?.response) throw new Error(`Moneris ${r.status}: invalid response`);
+  if (data.response.success !== "true") {
+    const errText = JSON.stringify(data.response.error || data.response.message || "request rejected");
+    throw new Error(`Moneris error: ${errText}`);
+  }
+  return data.response;
+}
 
 async function stripe(method, route, params, idempotencyKey) {
   const headers = { Authorization: `Bearer ${STRIPE_KEY}`, "Stripe-Version": "2024-11-20.acacia" };
@@ -20,6 +50,15 @@ async function stripe(method, route, params, idempotencyKey) {
 /** What must be done before customers can pay online. `https`: whether the shop has a secure address. */
 function paymentChecklist(settings, https) {
   const place = CLOUD ? "in Vercel" : "to the .env file";
+  if (MONERIS_CONFIGURED) {
+    return [
+      { ok: Boolean(MONERIS_STORE_ID && MONERIS_API_TOKEN), text: `Moneris Store ID & API Token added ${place}` },
+      { ok: Boolean(MONERIS_CHECKOUT_ID), text: `Moneris Checkout ID added ${place} (Moneris MRC > Admin > Moneris Checkout Config)` },
+      { ok: https || MONERIS_ENV !== "prod", text: "Secure https:// web address (required for live payments)" },
+      { ok: Number.isInteger(settings.shipping_cents), text: "Delivery fee saved below" },
+      { ok: settings.payments_on === true, text: "Online payments switched on below" },
+    ];
+  }
   return [
     { ok: /^(sk|rk)_(test|live)_/.test(STRIPE_KEY), text: `Stripe secret key added ${place}` },
     { ok: Boolean(STRIPE_HOOK) || (Boolean(STRIPE_KEY) && !LIVE), text: `Stripe webhook secret added ${place} (required for real payments)` },
@@ -364,7 +403,100 @@ async function handleWebhook(raw, signature) {
   }
 }
 
+/** Saves an order and starts a Moneris Checkout v2 preload ticket. */
+async function createMonerisCheckout(body, settings) {
+  need(MONERIS_READY, "Moneris Checkout is not fully configured yet.", 503);
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+  const customer = cleanCustomer(body.customer);
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
+  const total = subtotal + shipping;
+
+  const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+  const orderRef = db.collection("orders").doc(id);
+  await orderRef.set({
+    created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
+    session_id: null, payment_intent: null, live: MONERIS_ENV === "prod",
+    subtotal, shipping, tax: 0, total,
+    name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
+    note, items, stock_short: false, method: "card",
+  });
+
+  try {
+    const res = await monerisRequest({
+      action: "preload",
+      txn_total: (total / 100).toFixed(2),
+      order_no: id,
+      cust_id: customer.email.slice(0, 50),
+    });
+    const ticket = res.ticket;
+    need(typeof ticket === "string" && ticket.length >= 10, "Payment could not be started.", 502);
+    await orderRef.update({ session_id: ticket });
+    return { provider: "moneris", ticket, mode: MONERIS_ENV, orderId: id, subtotal, shipping, total };
+  } catch (e) {
+    console.error(`Moneris order ${id}: ${e.message}`);
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(orderRef);
+      if (snap.exists && snap.data().payment === "pending") tx.update(orderRef, { payment: "failed" });
+    });
+    throw new HttpError(502, "Payment could not be started. You have not been charged. Please try again.");
+  }
+}
+
+/** Verifies a Moneris Checkout ticket server-to-server and marks the order paid if approved. */
+async function verifyMonerisReceipt(ticket) {
+  need(MONERIS_READY, "Moneris Checkout is not configured.", 503);
+  need(typeof ticket === "string" && /^[\w-]{10,120}$/.test(ticket), "Invalid payment ticket.", 400);
+  const querySnap = await db.collection("orders").where("session_id", "==", ticket).limit(1).get();
+  need(!querySnap.empty, "Order not found.", 404);
+  const doc = querySnap.docs[0];
+  const existing = { id: doc.id, ...doc.data() };
+  if (existing.payment === "paid" || existing.payment.endsWith("refunded")) {
+    return { id: existing.id, payment: existing.payment, approved: true, subtotal: existing.subtotal, shipping: existing.shipping, total: existing.total };
+  }
+
+  const res = await monerisRequest({ action: "receipt", ticket });
+  const receipt = res.receipt || {};
+  const cc = receipt.cc || {};
+  const result = String(receipt.result || res.result || "").toLowerCase();
+  const code = Number(cc.response_code ?? res.response_code);
+  const paidCents = cc.amount ? Math.round(Number(cc.amount) * 100) : existing.total;
+  const approved = (result === "a" || result === "true")
+    && Number.isFinite(code) && code >= 0 && code < 50
+    && paidCents === existing.total;
+
+  if (approved) {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (!snap.exists) return;
+      const current = snap.data();
+      if (["paid", "refunded", "part_refunded"].includes(current.payment)) return;
+      const { updates, stockShort } = await planStockDeduction(tx, current.items);
+      tx.update(doc.ref, {
+        payment: "paid",
+        paid_at: Date.now(),
+        payment_intent: String(cc.reference_no || cc.auth_code || ticket),
+        stock_short: Boolean(current.stock_short) || stockShort,
+      });
+      for (const u of updates) tx.update(u.ref, { qty: u.qty });
+    });
+  } else {
+    await db.runTransaction(async (tx) => {
+      const snap = await tx.get(doc.ref);
+      if (snap.exists && snap.data().payment === "pending") tx.update(doc.ref, { payment: "failed" });
+    });
+  }
+
+  return {
+    id: existing.id,
+    payment: approved ? "paid" : "failed",
+    approved,
+    subtotal: existing.subtotal,
+    shipping: existing.shipping,
+    total: existing.total,
+  };
+}
+
 module.exports = {
-  paymentChecklist, paymentsReady, createCheckout, syncSession, handleWebhook,
+  cardProvider, paymentChecklist, paymentsReady, createCheckout, createMonerisCheckout, verifyMonerisReceipt, syncSession, handleWebhook,
   methodsFor, methodSwitches, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
 };

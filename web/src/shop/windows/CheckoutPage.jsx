@@ -38,6 +38,28 @@ function OrderTable({ cart, byId, subtotal, delivery }) {
   );
 }
 
+/** Loads the Moneris Checkout v2 script once for the active mode (prod or qa). */
+function loadMonerisScript(mode) {
+  const src = mode === "qa"
+    ? "https://gatewayt.moneris.com/chktv2/js/chkt_v1.00.js"
+    : "https://gateway.moneris.com/chktv2/js/chkt_v1.00.js";
+  return new Promise((resolve, reject) => {
+    if (window.monerisCheckout && document.querySelector(`script[src="${src}"]`)) return resolve();
+    const existing = document.querySelector(`script[src="${src}"]`);
+    if (existing) {
+      existing.addEventListener("load", () => resolve(), { once: true });
+      existing.addEventListener("error", () => reject(new Error("Could not load Moneris Checkout.")), { once: true });
+      return;
+    }
+    const script = document.createElement("script");
+    script.src = src;
+    script.async = true;
+    script.onload = () => resolve();
+    script.onerror = () => reject(new Error("Could not load Moneris Checkout."));
+    document.head.appendChild(script);
+  });
+}
+
 /** The checkout page: billing details, the order, the ways to pay and Place Order, all on one page. */
 export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const { cart, byId, subtotal, config, clearCart } = useShop();
@@ -47,17 +69,28 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const [agreed, setAgreed] = useState(false);
   const [placed, setPlaced] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [monerisSession, setMonerisSession] = useState(null);
   const noteBox = useRef(null);
+  const monerisRef = useRef(null);
   const delivery = deliveryCost(cart, byId, config.shipping);
   const needsNote = cart.some((line) => line.size === NO_SIZE);
   const methods = METHODS.filter(([id]) => config.methods?.[id]);
   const chosen = methods.some(([id]) => id === method) ? method : methods[0]?.[0] || "";
   const card = chosen === "card";
+  const isMonerisCard = card && config.cardProvider === "moneris";
 
   // A finished order isn't shown again the next time checkout opens.
-  useEffect(() => { if (!open) { setPlaced(null); setAgreed(false); } }, [open]);
+  useEffect(() => {
+    if (!open) {
+      monerisRef.current?.closeCheckout?.("");
+      monerisRef.current = null;
+      setMonerisSession(null);
+      setPlaced(null);
+      setAgreed(false);
+    }
+  }, [open]);
   // Nothing left to buy: back to the shop.
-  useEffect(() => { if (open && !placed && !cart.length) onClose(); }, [open, placed, cart.length, onClose]);
+  useEffect(() => { if (open && !placed && !monerisSession && !cart.length) onClose(); }, [open, placed, monerisSession, cart.length, onClose]);
   // Coming back with the browser's Back button from Stripe: make the button usable again.
   useEffect(() => {
     const onShow = (e) => { if (e.persisted) setLoading(false); };
@@ -72,6 +105,66 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
     return data;
   }
 
+  useEffect(() => {
+    if (!monerisSession) return undefined;
+    let active = true;
+    let finished = false;
+
+    const finalize = async (ticket) => {
+      if (finished || !active) return;
+      finished = true;
+      monerisRef.current?.closeCheckout?.("");
+      monerisRef.current = null;
+      setMonerisSession(null);
+      setLoading(true);
+      try {
+        const result = await send("/api/moneris/receipt", { ticket });
+        if (!active) return;
+        if (result.approved) {
+          clearCart();
+          setNote("");
+          setPlaced({ ...result, method: "card" });
+          document.querySelector(".checkout-page .co-scroll")?.scrollTo(0, 0);
+        } else {
+          toast("Payment was declined. You have not been charged. Please try again.");
+        }
+      } catch (err) {
+        if (active) toast(err.message || "Could not verify payment. Please try again.");
+      }
+      if (active) setLoading(false);
+    };
+
+    loadMonerisScript(monerisSession.mode).then(() => {
+      if (!active) return;
+      const checkout = new window.monerisCheckout();
+      monerisRef.current = checkout;
+      checkout.setMode(monerisSession.mode);
+      checkout.setCheckoutDiv("monerisCheckout");
+      checkout.setCallback("cancel_transaction", () => {
+        checkout.closeCheckout("");
+        monerisRef.current = null;
+        if (active) { setMonerisSession(null); setLoading(false); toast("Payment cancelled."); }
+      });
+      checkout.setCallback("error_event", () => {
+        checkout.closeCheckout("");
+        monerisRef.current = null;
+        if (active) { setMonerisSession(null); setLoading(false); toast("Payment error. Please try again."); }
+      });
+      checkout.setCallback("payment_receipt", () => finalize(monerisSession.ticket));
+      checkout.setCallback("payment_complete", () => finalize(monerisSession.ticket));
+      checkout.startCheckout(monerisSession.ticket);
+    }).catch((err) => {
+      if (active) { setMonerisSession(null); setLoading(false); toast(err.message); }
+    });
+
+    return () => {
+      active = false;
+      monerisRef.current?.closeCheckout?.("");
+      monerisRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [monerisSession]);
+
   async function placeOrder(e) {
     e.preventDefault();
     if (needsNote && note.trim().length < 2) {
@@ -81,14 +174,20 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
     }
     setLoading(true);
     try {
+      const { line1, line2, city, state, postal_code, ...person } = details;
+      const customer = { ...person, address: { line1, line2, city, state, postal_code } };
       if (card) {
-        const data = await send("/api/checkout", { items: cart, note: note.trim() });
+        const data = await send("/api/checkout", isMonerisCard ? { items: cart, note: note.trim(), customer } : { items: cart, note: note.trim() });
+        if (data.provider === "moneris") {
+          try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
+          setMonerisSession(data);
+          return;
+        }
         location.href = data.url; // Stripe's secure payment page
         return;
       }
-      const { line1, line2, city, state, postal_code, ...person } = details;
       const order = await send("/api/order-request", {
-        items: cart, note: note.trim(), method: chosen, customer: { ...person, address: { line1, line2, city, state, postal_code } },
+        items: cart, note: note.trim(), method: chosen, customer,
       });
       try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
       clearCart();
@@ -106,20 +205,22 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
     <Dialog open={open} onClose={onClose} closeOutside={false} className="checkout-page" aria-labelledby="coTitle">
       <div className="co-scroll">
         <header className="co-head">
-          {!placed && (
+          {!placed && !monerisSession && (
             <button type="button" className="co-back" onClick={onBackToBag}><Icon name="arrow" /> Back to bag</button>
           )}
-          <h1 id="coTitle">{placed ? "Order Placed" : "Checkout"}</h1>
+          <h1 id="coTitle">{placed ? "Order Placed" : monerisSession ? "Secure Card Payment" : "Checkout"}</h1>
           <button type="button" className="icon-btn" aria-label="Close checkout" onClick={onClose}><Icon name="close" /></button>
         </header>
 
+        {monerisSession && <div id="monerisCheckout" className="moneris-host" />}
+
         {placed ? (
           <div className="co-done"><Placed order={placed} tax={config.tax} onClose={onClose} /></div>
-        ) : (
+        ) : !monerisSession && (
           <form className="co-grid" onSubmit={placeOrder}>
             <section className="co-billing" aria-labelledby="billingTitle">
               <h2 id="billingTitle">Billing &amp; delivery details</h2>
-              {card
+              {card && !isMonerisCard
                 ? <p className="co-hint">You'll enter your name and delivery address on Stripe's secure page after you place the order.</p>
                 : <DetailsForm details={details} setDetails={setDetails} />}
               <label className="pay-field wide co-note">

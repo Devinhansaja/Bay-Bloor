@@ -2,12 +2,12 @@
 //   { method, route, query, header(name), readBody(limit), ip, https, isOwnSite(origin) }
 // and send back the { status, body, headers } returned here.
 const crypto = require("node:crypto");
-const { CLOUD, DATABASE_READY, LIVE, STRIPE_KEY } = require("./config.js");
+const { CLOUD, DATABASE_READY, LIVE, MONERIS_CONFIGURED, MONERIS_ENV, STRIPE_KEY } = require("./config.js");
 const { asArray, commitBatch, db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const {
-  cancelUnpaid, cleanMethods, methodSwitches, createCheckout, createManualOrder, handleWebhook, markPaidByHand, methodsFor, paymentChecklist,
-  paymentsReady, syncSession,
+  cancelUnpaid, cardProvider, cleanMethods, methodSwitches, createCheckout, createManualOrder, createMonerisCheckout,
+  handleWebhook, markPaidByHand, methodsFor, paymentChecklist, paymentsReady, syncSession, verifyMonerisReceipt,
 } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
 const { addCategory, allCategories, cleanCategory, deleteCategory, moveCategory, updateCategory } = require("./categories.js");
@@ -127,7 +127,8 @@ async function adminData(req) {
     },
     payments: {
       checklist: paymentChecklist(settings, req.https), ready: paymentsReady(settings, req.https),
-      mode: STRIPE_KEY ? (LIVE ? "live" : "test") : "off",
+      provider: cardProvider(),
+      mode: MONERIS_CONFIGURED ? (MONERIS_ENV === "prod" ? "live" : "test") : STRIPE_KEY ? (LIVE ? "live" : "test") : "off",
     },
   };
 }
@@ -252,9 +253,18 @@ async function checkout(req) {
   sameOrigin(req);
   await limit("checkout", req, 20, 10 * MINUTE);
   const settings = await getSettings();
-  need(paymentsReady(settings, req.https), "Online payment isn't available right now. Please contact us to order.", 503);
+  need(paymentsReady(settings, req.https), "Online payment isn't available right now.", 503);
+  const body = await readJson(req);
+  if (cardProvider() === "moneris") return reply(await createMonerisCheckout(body, settings));
   // Customers come back to the same address they ordered from. sameOrigin has already checked it.
-  return reply({ url: await createCheckout(await readJson(req), settings, req.header("origin")) });
+  return reply({ provider: "stripe", url: await createCheckout(body, settings, req.header("origin")) });
+}
+
+async function monerisReceipt(req) {
+  sameOrigin(req);
+  await limit("order", req, 30, 10 * MINUTE);
+  const { ticket } = await readJson(req);
+  return reply(await verifyMonerisReceipt(ticket));
 }
 
 /** An order paid by e-Transfer, PayPal or later. The admin marks it as paid when the money arrives. */
@@ -311,6 +321,7 @@ async function route(req) {
     return reply({ received: true });
   }
   if (path === "/api/checkout" && method === "POST") return checkout(req);
+  if (path === "/api/moneris/receipt" && method === "POST") return monerisReceipt(req);
   if (path === "/api/order-request" && method === "POST") return orderRequest(req);
   if (path === "/api/order" && method === "GET") return orderState(req);
   if (path === "/api/products" && get) return reply(await shopProducts());
@@ -320,7 +331,10 @@ async function route(req) {
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     const methods = methodsFor(settings, req.https);
-    return reply({ payments: methods.card, shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe", methods });
+    return reply({
+      payments: methods.card, cardProvider: cardProvider(),
+      shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe", methods,
+    });
   }
   throw new HttpError(404, "Not found.");
 }

@@ -85,12 +85,15 @@ export function Placed({ order, tax, onClose }) {
           </a>
         </>
       )}
+      {order.method === "card" && (
+        <p>Your card payment of <b>{amount}</b> has been received. We'll prepare your order right away.</p>
+      )}
       {order.method === "later" && (
         <p>{amount ? <>Your total is <b>{amount}</b>. </> : <>We'll confirm the delivery fee and total. </>}We'll contact you to arrange payment.</p>
       )}
       <p className="pay-hint">
-        {order.method === "later" ? "" : "We'll prepare your order once your payment arrives."}
-        {order.method !== "later" && taxNote} Please keep your order number.
+        {order.method === "later" || order.method === "card" ? "" : "We'll prepare your order once your payment arrives."}
+        {order.method !== "later" && order.method !== "card" && taxNote} Please keep your order number.
       </p>
       <button className="btn light" onClick={onClose}>Continue Shopping</button>
     </div>
