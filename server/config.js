@@ -59,6 +59,7 @@ module.exports = {
   GOOGLE_APPLICATION_CREDENTIALS, FIREBASE_READY,
   // On Vercel the admin password is an environment variable. On this computer, set-password.js saves it.
   ADMIN_PASSWORD: CLOUD ? process.env.ADMIN_PASSWORD || "" : "",
+  ADMIN_EMAILS: new Set((process.env.ADMIN_EMAIL || "").split(",").map((e) => e.trim().toLowerCase()).filter(Boolean)),
   BLOB_READY: CLOUD && !PREVIEW && Boolean(process.env.BLOB_STORE_ID || process.env.BLOB_READ_WRITE_TOKEN),
   // False until Firebase Firestore credentials are configured. The shop then shows the starter products.
   DATABASE_READY: FIREBASE_READY,

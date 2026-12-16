@@ -63,6 +63,9 @@ h2 { font-size: clamp(28px, 2.7vw, 38px); }
 .icon-btn { position: relative; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; font-size: 17px; }
 .icon-btn:hover { background: rgb(255 255 255 / .8); }
 .badge { position: absolute; top: 2px; right: 0; min-width: 17px; height: 17px; border-radius: 9px; background: var(--ink); color: var(--white); font-size: 10px; display: grid; place-items: center; }
+@media (min-width: 1400px) {
+  .admin-login-btn { position: absolute; right: clamp(14px, 2vw, 28px); top: 50%; translate: 0 -50%; }
+}
 .menu-toggle { display: none; }
 
 /* Hero */
@@ -500,3 +503,38 @@ body:has(dialog[open]) { overflow: hidden; }
 .sale-off { padding: 1px 7px; border-radius: 20px; background: #c0392b; color: #fff; font-size: .78em; font-weight: 700; }
 .offer-card-price, .offer-item-price { white-space: nowrap; font-weight: 700; }
 .offer-banner .on-sale s, .offer-poster .on-sale s { color: inherit; opacity: .7; }
+
+/* Account Sign In / Sign Up modal */
+.admin-login-btn.signed-in::after { content: ""; position: absolute; top: 7px; right: 7px; width: 8px; height: 8px; border-radius: 50%; background: #d8b25a; box-shadow: 0 0 0 2px #000; }
+.account-modal { position: relative; width: min(410px, calc(100vw - 28px)); padding: 34px 30px; border-radius: 18px; background: var(--white); color: var(--ink); }
+.account-modal .modal-close { position: absolute; top: 14px; right: 14px; }
+.account-logo { height: 76px; width: auto; margin: 0 auto 14px; }
+.account-avatar { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; margin: 0 auto 12px; border: 2px solid var(--star); }
+.account-form, .account-profile { display: grid; gap: 14px; }
+.account-form h2, .account-profile h2 { text-align: center; font-size: 26px; }
+.account-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 10px; background: var(--sand); }
+.account-tabs button { padding: 8px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); transition: background .2s, color .2s; }
+.account-tabs button.active { background: var(--white); color: var(--ink); box-shadow: 0 2px 8px rgb(0 0 0 / .08); }
+.google-btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; }
+.google-icon { width: 18px; height: 18px; stroke: none; }
+.account-divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12px; }
+.account-divider::before, .account-divider::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.account-details { background: var(--sand); border-radius: 10px; padding: 10px 14px; font-size: 13px; display: grid; gap: 4px; }
+.account-form label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; }
+.account-form input { width: 100%; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); }
+.account-form .btn, .account-actions .btn { width: 100%; }
+.account-actions { display: grid; gap: 10px; margin-top: 6px; }
+.btn-outline { background: transparent; color: var(--ink); border-color: var(--line); }
+.btn-outline:hover { background: var(--sand); box-shadow: none; }
+.account-email { text-align: center; color: var(--muted); font-size: 14px; margin-top: -8px; }
+.account-role { justify-self: center; padding: 4px 12px; border-radius: 20px; font-size: 12px; font-weight: 600; background: var(--sand); color: var(--ink); }
+.account-role.admin { background: #fbeccb; color: #765006; }
+.account-links { display: flex; justify-content: space-between; gap: 12px; }
+.account-hint { font-size: 13px; color: var(--muted); text-align: center; }
+.account-link { justify-self: center; font-size: 13px; font-weight: 500; color: var(--star); text-decoration: underline; text-underline-offset: 3px; }
+.account-link:hover { opacity: .8; }
+.account-error { color: #c0392b; font-size: 13px; text-align: center; }
+.account-success { color: #1f7a30; font-size: 13px; text-align: center; }
+:is([data-theme="dark"], [data-theme="night"]) .account-error { color: #ff9aa3; }
+:is([data-theme="dark"], [data-theme="night"]) .account-success { color: #7fd08d; }
+:is([data-theme="dark"], [data-theme="night"]) .account-role.admin { background: #43340f; color: #f2d27e; }
