@@ -13,8 +13,11 @@ function PaymentStatus({ payments }) {
 }
 
 function SettingsForm({ settings, refresh }) {
-  const [shipping, setShipping] = useState(settings.shipping === null ? "" : (settings.shipping / 100).toFixed(2));
-  const [tax, setTax] = useState(settings.tax || "");
+  const toDollars = (cents) => (cents === null || cents === undefined ? "" : (cents / 100).toFixed(2));
+  const [shipping, setShipping] = useState(toDollars(settings.shipping));
+  const [shippingUs, setShippingUs] = useState(toDollars(settings.shippingUs));
+  const [shippingIntl, setShippingIntl] = useState(toDollars(settings.shippingIntl));
+  const [tax, setTax] = useState(settings.tax || "canada");
   const [on, setOn] = useState(settings.on);
   const [saving, setSaving] = useState(false);
 
@@ -22,7 +25,7 @@ function SettingsForm({ settings, refresh }) {
     e.preventDefault();
     setSaving(true);
     try {
-      await api("PUT", "/settings", { shipping, tax, on });
+      await api("PUT", "/settings", { shipping, shippingUs, shippingIntl, tax, on });
       await refresh();
       toast("Settings saved");
     } catch (err) { toast(err.message); }
@@ -31,19 +34,35 @@ function SettingsForm({ settings, refresh }) {
 
   return (
     <form className="card form" id="settingsForm" style={inOrder(8)} onSubmit={onSubmit}>
-      <h2>Payment settings</h2>
+      <h2>Delivery &amp; Tax Settings</h2>
       <p>Currency: <b>CAD (Canadian dollars)</b></p>
-      <label>Delivery fee within Canada (CAD) <input name="shipping" type="number" min="0" max="1000" step="0.01" required
-        placeholder="Enter 0 for free delivery" value={shipping} onChange={(e) => setShipping(e.target.value)} /></label>
-      <label>Sales tax
+      <label>Canada delivery fee (CAD)
+        <span className="prefix-input"><span>CA$</span>
+          <input name="shipping" type="number" min="0" max="1000" step="0.01" required
+            placeholder="15.00" value={shipping} onChange={(e) => setShipping(e.target.value)} />
+        </span>
+      </label>
+      <label>USA delivery fee (CAD)
+        <span className="prefix-input"><span>CA$</span>
+          <input name="shippingUs" type="number" min="0" max="1000" step="0.01" required
+            placeholder="25.00" value={shippingUs} onChange={(e) => setShippingUs(e.target.value)} />
+        </span>
+      </label>
+      <label>International delivery fee — other countries (CAD)
+        <span className="prefix-input"><span>CA$</span>
+          <input name="shippingIntl" type="number" min="0" max="1000" step="0.01" required
+            placeholder="45.00" value={shippingIntl} onChange={(e) => setShippingIntl(e.target.value)} />
+        </span>
+      </label>
+      <p className="hint">Enter 0 for free delivery in any zone. The shop picks the right fee automatically from the customer's country.</p>
+      <label>Canadian sales tax
         <select name="tax" required value={tax} onChange={(e) => setTax(e.target.value)}>
-          <option value="">Choose…</option>
-          <option value="stripe">Calculate with Stripe Tax (set it up in Stripe first)</option>
+          <option value="canada">Automatic by Canadian province (HST/GST — 0% outside Canada)</option>
           <option value="none">Don't add tax at checkout</option>
         </select>
       </label>
-      <p className="hint">Ask your accountant which tax option is right for your business.</p>
-      <label className="check"><input type="checkbox" name="on" checked={on} onChange={(e) => setOn(e.target.checked)} /> Accept online payments</label>
+      <p className="hint">When set to Automatic, Ontario orders add 13% HST, BC adds 12%, Alberta adds 5% GST, etc., and orders outside Canada have 0% Canadian tax.</p>
+      <label className="check"><input type="checkbox" name="on" checked={on} onChange={(e) => setOn(e.target.checked)} /> Accept online card payments</label>
       <button className="btn" disabled={saving}>Save Settings</button>
     </form>
   );

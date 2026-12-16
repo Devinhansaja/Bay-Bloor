@@ -118,8 +118,38 @@ function paymentChecklist(settings, https) {
 }
 const paymentsReady = (settings, https) => paymentChecklist(settings, https).every((c) => c.ok);
 
+const CANADA_TAX = {
+  ON: { rate: 0.13, label: "HST (13%)" },
+  NB: { rate: 0.15, label: "HST (15%)" },
+  NL: { rate: 0.15, label: "HST (15%)" },
+  PE: { rate: 0.15, label: "HST (15%)" },
+  NS: { rate: 0.14, label: "HST (14%)" },
+  BC: { rate: 0.12, label: "GST + PST (12%)" },
+  MB: { rate: 0.12, label: "GST + RST (12%)" },
+  SK: { rate: 0.11, label: "GST + PST (11%)" },
+  QC: { rate: 0.14975, label: "GST + QST (14.975%)" },
+  AB: { rate: 0.05, label: "GST (5%)" },
+  NT: { rate: 0.05, label: "GST (5%)" },
+  NU: { rate: 0.05, label: "GST (5%)" },
+  YT: { rate: 0.05, label: "GST (5%)" },
+};
+
+const DEFAULT_SHIPPING = { CA: 1500, US: 2500, INTL: 4500 };
+
+function shippingCentsFor(settings, country = "CA") {
+  if (country === "CA") return Number.isInteger(settings.shipping_cents) ? settings.shipping_cents : DEFAULT_SHIPPING.CA;
+  if (country === "US") return Number.isInteger(settings.shipping_us_cents) ? settings.shipping_us_cents : DEFAULT_SHIPPING.US;
+  return Number.isInteger(settings.shipping_intl_cents) ? settings.shipping_intl_cents : DEFAULT_SHIPPING.INTL;
+}
+
+function taxCentsFor(settings, country, state, taxableCents) {
+  if (settings.tax_mode !== "canada" || country !== "CA") return 0;
+  const info = CANADA_TAX[state];
+  return info ? Math.round(taxableCents * info.rate) : 0;
+}
+
 /** Checks the bag against the database. Names and prices never come from the browser. */
-async function checkBag(lines, note, settings) {
+async function checkBag(lines, note, settings, country = "CA") {
   need(Array.isArray(lines) && lines.length > 0 && lines.length <= 50, "Your bag is empty.");
   const ids = [...new Set(lines.map((line) => line?.id).filter((id) => typeof id === "string" && id.length > 0))];
   need(ids.length, "An item in your bag is no longer available. Please refresh the page.", 409);
@@ -162,8 +192,8 @@ async function checkBag(lines, note, settings) {
   });
   need(!needsNote || note.length >= 2, "Please tell us your preferred size and colour.");
 
-  // Items with their own shipping cost pay it for each piece. The store's fee is added once for the other items.
-  return { items, subtotal, shipping: ownShipping + (storeShipping ? settings.shipping_cents : 0) };
+  // Items with their own shipping cost pay it for each piece. The store's country fee is added once for the other items.
+  return { items, subtotal, shipping: ownShipping + (storeShipping ? shippingCentsFor(settings, country) : 0) };
 }
 
 /** Saves an order and returns the address of Stripe's payment page. `site` is the shop's own address. */
@@ -347,20 +377,20 @@ async function createManualOrder(body, settings, https) {
   need(methods[method], "This payment method isn't available right now. Please choose another.", 409);
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
   const customer = cleanCustomer(body.customer);
-  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
-  // "Pay later" may be on before the store's delivery fee is saved. Then the total is confirmed with the customer.
-  const delivery = Number.isInteger(settings.shipping_cents) ? shipping : null;
-  const total = delivery === null ? null : subtotal + delivery;
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings, customer.address.country);
+  const delivery = shipping;
+  const tax = taxCentsFor(settings, customer.address.country, customer.address.state, subtotal + delivery);
+  const total = subtotal + delivery + tax;
 
   const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
   await db.collection("orders").doc(id).set({
     created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
     session_id: null, payment_intent: null, live: true, subtotal, shipping: delivery,
-    tax: total === null ? null : 0, total, note, items, stock_short: false, method,
+    tax, total, note, items, stock_short: false, method,
     name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
   });
   return {
-    id, method, subtotal, shipping: delivery, total,
+    id, method, subtotal, shipping: delivery, tax, total,
     etransfer: method === "etransfer" ? methods.etransfer : null, paypal: method === "paypal" ? methods.paypal : null,
   };
 }
@@ -466,15 +496,16 @@ async function createMonerisCheckout(body, settings) {
   need(MONERIS_READY, "Moneris Checkout is not fully configured yet.", 503);
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
   const customer = cleanCustomer(body.customer);
-  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
-  const total = subtotal + shipping;
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings, customer.address.country);
+  const tax = taxCentsFor(settings, customer.address.country, customer.address.state, subtotal + shipping);
+  const total = subtotal + shipping + tax;
 
   const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
   const orderRef = db.collection("orders").doc(id);
   await orderRef.set({
     created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
     session_id: null, payment_intent: null, live: MONERIS_ENV === "prod",
-    subtotal, shipping, tax: 0, total,
+    subtotal, shipping, tax, total,
     name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
     note, items, stock_short: false, method: "card",
   });
@@ -489,7 +520,7 @@ async function createMonerisCheckout(body, settings) {
     const ticket = res.ticket;
     need(typeof ticket === "string" && ticket.length >= 10, "Payment could not be started.", 502);
     await orderRef.update({ session_id: ticket });
-    return { provider: "moneris", ticket, mode: MONERIS_ENV, orderId: id, subtotal, shipping, total };
+    return { provider: "moneris", ticket, mode: MONERIS_ENV, orderId: id, subtotal, shipping, tax, total };
   } catch (e) {
     console.error(`Moneris order ${id}: ${e.message}`);
     await db.runTransaction(async (tx) => {
@@ -560,15 +591,16 @@ async function createMonerisDirectPurchase(body, settings) {
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
   const customer = cleanCustomer(body.customer);
   const card = cleanCard(body.card);
-  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
-  const total = subtotal + shipping;
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings, customer.address.country);
+  const tax = taxCentsFor(settings, customer.address.country, customer.address.state, subtotal + shipping);
+  const total = subtotal + shipping + tax;
 
   const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
   const orderRef = db.collection("orders").doc(id);
   await orderRef.set({
     created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
     session_id: null, payment_intent: null, live: MONERIS_ENV === "prod",
-    subtotal, shipping, tax: 0, total,
+    subtotal, shipping, tax, total,
     name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
     note, items, stock_short: false, method: "card",
   });
@@ -628,11 +660,11 @@ async function createMonerisDirectPurchase(body, settings) {
     for (const u of updates) tx.update(u.ref, { qty: u.qty });
   });
 
-  return { provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, total };
+  return { provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, tax, total };
 }
 
 module.exports = {
-  cardProvider, paymentChecklist, paymentsReady, createCheckout, createMonerisCheckout, createMonerisDirectPurchase,
-  verifyMonerisReceipt, syncSession, handleWebhook,
+  DEFAULT_SHIPPING, shippingCentsFor, cardProvider, paymentChecklist, paymentsReady, createCheckout, createMonerisCheckout,
+  createMonerisDirectPurchase, verifyMonerisReceipt, syncSession, handleWebhook,
   methodsFor, methodSwitches, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
 };

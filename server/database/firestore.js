@@ -1,7 +1,6 @@
 // Firebase Firestore connection using firebase-admin.
 const fs = require("node:fs");
 const { applicationDefault, cert, getApps, initializeApp } = require("firebase-admin/app");
-const { getAuth } = require("firebase-admin/auth");
 const { getFirestore } = require("firebase-admin/firestore");
 
 function parseServiceAccountJson(raw) {
@@ -9,7 +8,13 @@ function parseServiceAccountJson(raw) {
   if ((text.startsWith("'") && text.endsWith("'")) || (text.startsWith("\"") && text.endsWith("\""))) {
     text = text.slice(1, -1).trim();
   }
-  const parsed = JSON.parse(text);
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // Handle multiline JSON pasted into Vercel env vars where newlines inside private_key were unescaped.
+    parsed = JSON.parse(text.replace(/\r?\n/g, "\\n"));
+  }
   if (typeof parsed.private_key === "string") {
     parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
   }
@@ -47,14 +52,9 @@ function open(config) {
   return firestore;
 }
 
-async function verifyIdToken(idToken) {
-  try {
-    return await getAuth().verifyIdToken(idToken, true);
-  } catch (err) {
-    if (err?.code === "auth/id-token-revoked" || err?.code === "auth/user-disabled") throw err;
-    console.warn("verifyIdToken(checkRevoked) fallback:", err?.code || err?.message);
-    return getAuth().verifyIdToken(idToken, false);
-  }
+function verifyIdToken(idToken) {
+  const { getAuth } = require("firebase-admin/auth");
+  return getAuth().verifyIdToken(idToken, true);
 }
 
 module.exports = { open, verifyIdToken };
