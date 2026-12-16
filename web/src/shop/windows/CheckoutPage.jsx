@@ -3,13 +3,15 @@ import Dialog from "../../shared/Dialog.jsx";
 import { cx, money } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { EMAIL, NO_SIZE, deliveryCost, photoOf, photoUrl } from "../catalogue.js";
+import { EMAIL, NO_SIZE, calculateTax, deliveryCost, photoOf, photoUrl, shippingForCountry } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
 import { DETAILS_KEY, DetailsForm, METHODS, Placed, loadDetails } from "./checkout-parts.jsx";
 import "../../styles/checkout.css";
 
-/** The order table: each item, then subtotal, delivery and total. */
-function OrderTable({ cart, byId, subtotal, delivery }) {
+/** The order table: each item, then subtotal, delivery, tax and total. */
+function OrderTable({ cart, byId, subtotal, delivery, tax, country }) {
+  const deliveryLabel = country === "CA" ? "Delivery (Canada)" : country === "US" ? "Delivery (USA)" : "Delivery (International)";
+  const total = delivery === null ? null : subtotal + delivery + tax.amount;
   return (
     <table className="co-table">
       <thead><tr><th>Product</th><th>Subtotal</th></tr></thead>
@@ -31,8 +33,11 @@ function OrderTable({ cart, byId, subtotal, delivery }) {
       </tbody>
       <tfoot>
         <tr><th>Subtotal</th><td>{money(subtotal)}</td></tr>
-        <tr><th>Delivery</th><td>{delivery === null ? "We'll confirm it" : delivery === 0 ? "Free" : money(delivery)}</td></tr>
-        <tr className="co-total"><th>Total</th><td>{delivery === null ? `${money(subtotal)} + delivery` : money(subtotal + delivery)}</td></tr>
+        <tr><th>{deliveryLabel}</th><td>{delivery === null ? "We'll confirm it" : delivery === 0 ? "Free" : money(delivery)}</td></tr>
+        {tax.label && (
+          <tr><th>{tax.label}</th><td>{tax.amount === 0 ? "CAD 0.00" : money(tax.amount)}</td></tr>
+        )}
+        <tr className="co-total"><th>Total</th><td>{total === null ? `${money(subtotal)} + delivery` : money(total)}</td></tr>
       </tfoot>
     </table>
   );
@@ -127,7 +132,9 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const [cardInfo, setCardInfo] = useState({ name: "", number: "", expiry: "", cvv: "" });
   const noteBox = useRef(null);
   const monerisRef = useRef(null);
-  const delivery = deliveryCost(cart, byId, config.shipping);
+  const country = details.country || "CA";
+  const delivery = deliveryCost(cart, byId, shippingForCountry(config, country));
+  const tax = calculateTax(config.taxMode, country, details.state, delivery === null ? null : subtotal + delivery);
   const needsNote = cart.some((line) => line.size === NO_SIZE);
   const methods = METHODS.filter(([id]) => config.methods?.[id]);
   const chosen = methods.some(([id]) => id === method) ? method : methods[0]?.[0] || "";
@@ -322,7 +329,10 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
 
             <section className="co-order" aria-labelledby="orderTitle">
               <h2 id="orderTitle">Your order</h2>
-              <OrderTable cart={cart} byId={byId} subtotal={subtotal} delivery={delivery} />
+              <OrderTable cart={cart} byId={byId} subtotal={subtotal} delivery={delivery} tax={tax} country={country} />
+              {country !== "CA" && config.taxMode === "canada" && (
+                <p className="co-hint">International orders have no Canadian sales tax. Local customs or import duties may apply on delivery.</p>
+              )}
 
               <fieldset className="co-methods">
                 <legend>Payment method</legend>

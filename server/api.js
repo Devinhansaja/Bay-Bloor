@@ -6,7 +6,7 @@ const { CLOUD, DATABASE_READY, LIVE, MONERIS_CONFIGURED, MONERIS_ENV, STRIPE_KEY
 const { asArray, commitBatch, db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const {
-  cancelUnpaid, cardProvider, cleanMethods, methodSwitches, createCheckout, createManualOrder, createMonerisCheckout,
+  DEFAULT_SHIPPING, cancelUnpaid, cardProvider, cleanMethods, methodSwitches, createCheckout, createManualOrder, createMonerisCheckout,
   createMonerisDirectPurchase, handleWebhook, markPaidByHand, methodsFor, paymentChecklist, paymentsReady, syncSession, verifyMonerisReceipt,
 } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
@@ -120,7 +120,13 @@ async function adminData(req) {
     orders: orders.map((o) => ({ ...o, items: asArray(o.items), address: parseAddress(o.address) })),
     products: products.map(toProduct),
     promos, today: today(), gallery,
-    settings: { shipping: settings.shipping_cents ?? null, tax: settings.tax_mode ?? null, on: settings.payments_on === true },
+    settings: {
+      shipping: settings.shipping_cents ?? DEFAULT_SHIPPING.CA,
+      shippingUs: settings.shipping_us_cents ?? DEFAULT_SHIPPING.US,
+      shippingIntl: settings.shipping_intl_cents ?? DEFAULT_SHIPPING.INTL,
+      tax: settings.tax_mode ?? "canada",
+      on: settings.payments_on === true,
+    },
     methods: {
       etransfer: methodSwitches(settings).etransfer === true, paypal: methodSwitches(settings).paypal === true, later: methodSwitches(settings).later === true,
       etransferEmail: settings.etransfer_email || "", paypalMe: settings.paypal_me || "", live: methodsFor(settings, req.https),
@@ -134,11 +140,19 @@ async function adminData(req) {
 }
 
 async function saveSettings(b) {
-  const cents = b.shipping === "" || b.shipping === null ? NaN : Math.round(Number(b.shipping) * 100);
-  need(Number.isSafeInteger(cents) && cents >= 0 && cents <= 100_000, "Enter a delivery fee from CAD 0 to CAD 1,000.");
-  need(b.tax === "none" || b.tax === "stripe", "Choose a tax option.");
+  const parseFee = (val, label) => {
+    const cents = val === "" || val === null || val === undefined ? NaN : Math.round(Number(val) * 100);
+    need(Number.isSafeInteger(cents) && cents >= 0 && cents <= 100_000, `Enter a valid ${label} from CAD 0 to CAD 1,000.`);
+    return cents;
+  };
+  const ca = parseFee(b.shipping, "Canada delivery fee");
+  const us = b.shippingUs === undefined ? DEFAULT_SHIPPING.US : parseFee(b.shippingUs, "USA delivery fee");
+  const intl = b.shippingIntl === undefined ? DEFAULT_SHIPPING.INTL : parseFee(b.shippingIntl, "International delivery fee");
+  need(["canada", "none", "stripe"].includes(b.tax), "Choose a tax option.");
   const batch = db.batch();
-  await setSetting("shipping_cents", cents, batch);
+  await setSetting("shipping_cents", ca, batch);
+  await setSetting("shipping_us_cents", us, batch);
+  await setSetting("shipping_intl_cents", intl, batch);
   await setSetting("tax_mode", b.tax, batch);
   await setSetting("payments_on", b.on === true, batch);
   await batch.commit();
@@ -333,9 +347,13 @@ async function route(req) {
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     const methods = methodsFor(settings, req.https);
+    const taxMode = settings.tax_mode || "canada";
     return reply({
       payments: methods.card, cardProvider: cardProvider(),
-      shipping: settings.shipping_cents ?? null, tax: settings.tax_mode === "stripe", methods,
+      shipping: settings.shipping_cents ?? DEFAULT_SHIPPING.CA,
+      shippingUs: settings.shipping_us_cents ?? DEFAULT_SHIPPING.US,
+      shippingIntl: settings.shipping_intl_cents ?? DEFAULT_SHIPPING.INTL,
+      taxMode, tax: taxMode !== "none", methods,
     });
   }
   throw new HttpError(404, "Not found.");
