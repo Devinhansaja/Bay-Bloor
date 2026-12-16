@@ -112,12 +112,9 @@
 .co-method-more { margin: 0 14px 14px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 9%, transparent); color: var(--muted); font-size: 13px; line-height: 1.6; animation: rise .3s both; }
 .co-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 14px 14px; padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 8%, transparent); }
 .card-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.card-brands { display: inline-flex; align-items: center; gap: 5px; }
-.card-brand-pill { padding: 2px 7px; border-radius: 5px; border: 1px solid var(--line); font-size: 10px; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
-.card-brand-pill.active { border-color: var(--star); background: var(--star); color: #12100e; }
-.card-brand-pill.active.visa { border-color: #1a56db; background: #1a56db; color: #fff; }
-.card-brand-pill.active.mastercard { border-color: #eb001b; background: linear-gradient(90deg, #eb001b, #f79e1b); color: #fff; }
-.card-brand-pill.active.amex { border-color: #006fcf; background: #006fcf; color: #fff; }
+.card-brands { display: inline-flex; align-items: center; gap: 6px; }
+.card-logo { width: 38px; height: 24px; border-radius: 4px; border: 1px solid rgb(255 255 255 / .14); opacity: .72; transition: opacity .15s, transform .15s, box-shadow .15s; flex: none; }
+.card-logo.active { width: 44px; height: 28px; opacity: 1; box-shadow: 0 2px 10px rgb(0 0 0 / .35); border-color: var(--star); }
 .co-privacy { margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .co-agree { display: flex; gap: 10px; margin-top: 12px; align-items: flex-start; cursor: pointer; font-size: 13px; line-height: 1.5; }
 .co-agree input { flex: none; width: 17px; height: 17px; margin-top: 2px; accent-color: var(--star); }

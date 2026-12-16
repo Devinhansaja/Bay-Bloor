@@ -38,6 +38,60 @@ function OrderTable({ cart, byId, subtotal, delivery }) {
   );
 }
 
+/** Crisp inline SVG card network logos (Visa, Mastercard, Amex, Discover, JCB). */
+function CardBrandLogo({ id, active }) {
+  const cls = cx("card-logo", id, active && "active");
+  if (id === "visa") {
+    return (
+      <svg className={cls} viewBox="0 0 48 30" role="img" aria-label="Visa">
+        <rect width="48" height="30" rx="4" fill="#fff" />
+        <rect y="25" width="48" height="5" rx="0" fill="#f7b600" />
+        <rect width="48" height="5" fill="#1a1f71" />
+        <text x="24" y="20" textAnchor="middle" fill="#1a1f71" fontFamily="Arial, Helvetica, sans-serif" fontWeight="900" fontStyle="italic" fontSize="13" letterSpacing="0.5">VISA</text>
+      </svg>
+    );
+  }
+  if (id === "mastercard") {
+    return (
+      <svg className={cls} viewBox="0 0 48 30" role="img" aria-label="Mastercard">
+        <rect width="48" height="30" rx="4" fill="#1f1f1f" />
+        <circle cx="19" cy="15" r="8.5" fill="#eb001b" />
+        <circle cx="29" cy="15" r="8.5" fill="#f79e1b" />
+        <path d="M24 8.3a8.5 8.5 0 0 0 0 13.4 8.5 8.5 0 0 0 0-13.4z" fill="#ff5f00" />
+      </svg>
+    );
+  }
+  if (id === "amex") {
+    return (
+      <svg className={cls} viewBox="0 0 48 30" role="img" aria-label="American Express">
+        <rect width="48" height="30" rx="4" fill="#2e77bc" />
+        <text x="24" y="19" textAnchor="middle" fill="#fff" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="10.5" letterSpacing="0.6">AMEX</text>
+      </svg>
+    );
+  }
+  if (id === "discover") {
+    return (
+      <svg className={cls} viewBox="0 0 48 30" role="img" aria-label="Discover">
+        <rect width="48" height="30" rx="4" fill="#fff" />
+        <path d="M26 30h18a4 4 0 0 0 4-4v-9c-6 7-14 11-22 13z" fill="#f47216" />
+        <text x="23" y="17" textAnchor="middle" fill="#111" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="7.2" letterSpacing="0.3">DISCOVER</text>
+      </svg>
+    );
+  }
+  if (id === "jcb") {
+    return (
+      <svg className={cls} viewBox="0 0 48 30" role="img" aria-label="JCB">
+        <rect width="48" height="30" rx="4" fill="#fff" />
+        <rect x="7" y="5" width="10" height="20" rx="3" fill="#0e4c96" />
+        <rect x="19" y="5" width="10" height="20" rx="3" fill="#cc0033" />
+        <rect x="31" y="5" width="10" height="20" rx="3" fill="#007a3d" />
+        <text x="24" y="19" textAnchor="middle" fill="#fff" fontFamily="Arial, Helvetica, sans-serif" fontWeight="800" fontSize="9.5" letterSpacing="1.8">JCB</text>
+      </svg>
+    );
+  }
+  return null;
+}
+
 /** Loads the Moneris Checkout v2 script once for the active mode (prod or qa). */
 function loadMonerisScript(mode) {
   const src = mode === "qa"
@@ -296,12 +350,12 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
                               <span>Card number *</span>
                               <span className="card-brands" aria-live="polite">
                                 {cardBrand ? (
-                                  <span className={cx("card-brand-pill active", cardBrand.id)}>{cardBrand.label}</span>
+                                  <CardBrandLogo id={cardBrand.id} active />
                                 ) : (
                                   <>
-                                    <span className="card-brand-pill">Visa</span>
-                                    <span className="card-brand-pill">Mastercard</span>
-                                    <span className="card-brand-pill">Amex</span>
+                                    <CardBrandLogo id="visa" />
+                                    <CardBrandLogo id="mastercard" />
+                                    <CardBrandLogo id="amex" />
                                   </>
                                 )}
                               </span>
@@ -338,7 +392,17 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
               <button className={cx("btn co-place", loading && "loading")} disabled={loading || !chosen}>
                 <span>{card ? "Place Order & Pay" : "Place Order"}</span> <Icon name="arrow" />
               </button>
-              {chosen && <p className="co-hint">{card ? "You'll pay on Stripe's secure page next." : "Nothing is charged now."}</p>}
+              {chosen && (
+                <p className="co-hint">
+                  {isMonerisDirect
+                    ? "Processed securely via Moneris."
+                    : isMonerisCard
+                      ? "You'll pay on Moneris's secure payment form next."
+                      : card
+                        ? "You'll pay on Stripe's secure page next."
+                        : "Nothing is charged now."}
+                </p>
+              )}
             </section>
           </form>
         )}
