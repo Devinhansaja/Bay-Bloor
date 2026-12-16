@@ -1,4 +1,5 @@
 // Pieces of the checkout page: the ways to pay, the billing details form and the "order placed" screen.
+import { useEffect, useMemo, useRef, useState } from "react";
 import { cx, money } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
@@ -51,12 +52,87 @@ function Field({ label, wide, ...props }) {
   return <label className={cx("pay-field", wide && "wide")}>{label}<input {...props} /></label>;
 }
 
+const COUNTRY_BY_CODE = new Map(COUNTRIES);
+
+function CountryPicker({ value, onChange }) {
+  const currentName = COUNTRY_BY_CODE.get(value) || "Canada";
+  const [text, setText] = useState(currentName);
+  const [open, setOpen] = useState(false);
+  const [hi, setHi] = useState(0);
+  const wrap = useRef(null);
+
+  useEffect(() => { setText(currentName); }, [currentName]);
+
+  const matches = useMemo(() => {
+    const q = text.trim().toLowerCase();
+    if (!q || q === currentName.toLowerCase()) return COUNTRIES;
+    const starts = [];
+    const contains = [];
+    for (const entry of COUNTRIES) {
+      const [code, name] = entry;
+      const n = name.toLowerCase();
+      if (n.startsWith(q) || code.toLowerCase() === q) starts.push(entry);
+      else if (n.includes(q)) contains.push(entry);
+    }
+    return [...starts, ...contains];
+  }, [text, currentName]);
+
+  const pick = (code, name) => {
+    setText(name);
+    setOpen(false);
+    onChange(code);
+  };
+
+  const onBlur = (e) => {
+    if (wrap.current?.contains(e.relatedTarget)) return;
+    setOpen(false);
+    const exact = COUNTRIES.find(([code, name]) => name.toLowerCase() === text.trim().toLowerCase() || code.toLowerCase() === text.trim().toLowerCase());
+    if (exact) pick(exact[0], exact[1]);
+    else setText(currentName);
+  };
+
+  const onKeyDown = (e) => {
+    if (!open && (e.key === "ArrowDown" || e.key === "ArrowUp")) { setOpen(true); return; }
+    if (!open) return;
+    if (e.key === "ArrowDown") { e.preventDefault(); setHi((n) => Math.min(n + 1, Math.max(0, matches.length - 1))); }
+    else if (e.key === "ArrowUp") { e.preventDefault(); setHi((n) => Math.max(0, n - 1)); }
+    else if (e.key === "Enter" && matches[hi]) { e.preventDefault(); pick(matches[hi][0], matches[hi][1]); }
+    else if (e.key === "Escape") { setOpen(false); setText(currentName); }
+  };
+
+  return (
+    <div ref={wrap} className="pay-field wide country-combo" onBlur={onBlur}>
+      <label htmlFor="countryInput">Country / Region *</label>
+      <div className="country-input-wrap">
+        <input id="countryInput" type="text" required role="combobox" aria-expanded={open} aria-autocomplete="list" aria-controls="countryList"
+          autoComplete="country-name" placeholder="Type to search country..." value={text}
+          onFocus={(e) => { setOpen(true); setHi(0); e.target.select(); }}
+          onChange={(e) => { setText(e.target.value); setOpen(true); setHi(0); }}
+          onKeyDown={onKeyDown} />
+        <span className="country-caret" aria-hidden="true">▾</span>
+      </div>
+      {open && (
+        <ul id="countryList" role="listbox" className="country-list">
+          {matches.slice(0, 60).map(([code, name], i) => (
+            <li key={code} role="option" aria-selected={code === value}>
+              <button type="button" className={cx(code === value && "on", i === hi && "hi")}
+                onMouseDown={(e) => e.preventDefault()} onClick={() => pick(code, name)}>
+                {name}
+              </button>
+            </li>
+          ))}
+          {matches.length === 0 && <li className="country-empty">No matching country</li>}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 /** Name, contact and delivery address (worldwide). */
 export function DetailsForm({ details, setDetails }) {
   const set = (name) => (e) => setDetails({ ...details, [name]: e.target.value });
   const isCanada = (details.country || "CA") === "CA";
-  const onCountry = (e) => {
-    const next = e.target.value;
+  const onCountry = (next) => {
     setDetails({ ...details, country: next, state: next === "CA" ? "ON" : (isCanada ? "" : details.state) });
   };
   return (
@@ -64,11 +140,7 @@ export function DetailsForm({ details, setDetails }) {
       <Field label="Full name *" wide required maxLength="100" autoComplete="name" value={details.name} onChange={set("name")} />
       <Field label="Email address *" type="email" required maxLength="200" autoComplete="email" value={details.email} onChange={set("email")} />
       <Field label="Phone *" type="tel" required maxLength="30" autoComplete="tel" value={details.phone} onChange={set("phone")} />
-      <label className="pay-field wide">Country / Region *
-        <select required autoComplete="country" value={details.country || "CA"} onChange={onCountry}>
-          {COUNTRIES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
-        </select>
-      </label>
+      <CountryPicker value={details.country || "CA"} onChange={onCountry} />
       <Field label="Street address *" wide required maxLength="120" autoComplete="address-line1" placeholder="House number and street name"
         value={details.line1} onChange={set("line1")} />
       <Field label="Apartment, suite, unit (optional)" wide maxLength="120" autoComplete="address-line2" value={details.line2} onChange={set("line2")} />
