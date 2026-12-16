@@ -9,7 +9,13 @@ function parseServiceAccountJson(raw) {
   if ((text.startsWith("'") && text.endsWith("'")) || (text.startsWith("\"") && text.endsWith("\""))) {
     text = text.slice(1, -1).trim();
   }
-  const parsed = JSON.parse(text);
+  let parsed;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    // Handle multiline JSON pasted into Vercel env vars where newlines inside private_key were unescaped.
+    parsed = JSON.parse(text.replace(/\r?\n/g, "\\n"));
+  }
   if (typeof parsed.private_key === "string") {
     parsed.private_key = parsed.private_key.replace(/\\n/g, "\n");
   }
