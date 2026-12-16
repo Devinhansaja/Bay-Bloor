@@ -75,6 +75,17 @@ async function syncUserRole(decoded, fallbackName = "") {
   return { uid, email, name, photoURL, role };
 }
 
+const PUBLIC_CACHE = { "Cache-Control": "public, max-age=10, s-maxage=30, stale-while-revalidate=300" };
+
+async function createAdminSession(req, user) {
+  const now = Date.now();
+  const token = crypto.randomBytes(32).toString("base64url");
+  await db.collection("sessions").doc(hashToken(token)).set({
+    expires: now + SESSION_MS, email: user.email, uid: user.uid, role: "admin",
+  });
+  return cookie(req, token, SESSION_MS / 1000);
+}
+
 async function authSync(req) {
   sameOrigin(req);
   await limit("auth", req, 120, 15 * MINUTE);
@@ -92,7 +103,8 @@ async function authSync(req) {
     throw new HttpError(401, `Invalid or expired sign-in token${code}. Please try again.`);
   }
   const user = await syncUserRole(decoded, typeof name === "string" ? name : "");
-  return reply({ user });
+  const headers = user.role === "admin" ? await createAdminSession(req, user) : {};
+  return reply({ user }, headers);
 }
 
 async function authUpdateProfile(req) {
@@ -138,18 +150,7 @@ async function signIn(req) {
   }
   const user = await syncUserRole(decoded);
   need(user.role === "admin", "Access denied. Only administrator accounts can access the admin panel.", 403);
-
-  const now = Date.now();
-  const [expiredSessions, expiredLimits] = await Promise.all([
-    db.collection("sessions").where("expires", "<", now).select().get(),
-    db.collection("limits").where("resets_at", "<", now).select().get(),
-  ]);
-  const deletes = [...expiredSessions.docs, ...expiredLimits.docs].map((d) => (b) => b.delete(d.ref));
-  if (deletes.length) await commitBatch(deletes);
-
-  const token = crypto.randomBytes(32).toString("base64url");
-  await db.collection("sessions").doc(hashToken(token)).set({ expires: now + SESSION_MS, email: user.email, uid: user.uid, role: "admin" });
-  return reply({ ok: true }, cookie(req, token, SESSION_MS / 1000));
+  return reply({ ok: true }, await createAdminSession(req, user));
 }
 
 async function checkResetEmail(req) {
@@ -437,10 +438,10 @@ async function route(req) {
   if (path === "/api/moneris/receipt" && method === "POST") return monerisReceipt(req);
   if (path === "/api/order-request" && method === "POST") return orderRequest(req);
   if (path === "/api/order" && method === "GET") return orderState(req);
-  if (path === "/api/products" && get) return reply(await shopProducts());
-  if (path === "/api/promos" && get) return reply(await livePromos());
-  if (path === "/api/gallery" && get) return reply(await liveGallery());
-  if (path === "/api/categories" && get) return reply(await allCategories());
+  if (path === "/api/products" && get) return reply(await shopProducts(), PUBLIC_CACHE);
+  if (path === "/api/promos" && get) return reply(await livePromos(), PUBLIC_CACHE);
+  if (path === "/api/gallery" && get) return reply(await liveGallery(), PUBLIC_CACHE);
+  if (path === "/api/categories" && get) return reply(await allCategories(), PUBLIC_CACHE);
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     const methods = methodsFor(settings, req.https);
@@ -451,7 +452,7 @@ async function route(req) {
       shippingUs: settings.shipping_us_cents ?? DEFAULT_SHIPPING.US,
       shippingIntl: settings.shipping_intl_cents ?? DEFAULT_SHIPPING.INTL,
       taxMode, tax: taxMode !== "none", methods,
-    });
+    }, PUBLIC_CACHE);
   }
   throw new HttpError(404, "Not found.");
 }

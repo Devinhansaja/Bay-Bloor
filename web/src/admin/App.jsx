@@ -94,15 +94,19 @@ export default function App() {
 
   async function signOut() {
     try {
-      if (auth) await firebaseSignOut(auth).catch(() => {});
-      await api("POST", "/logout");
-      setStartError("");
-      showLogin();
+      await Promise.all([
+        auth ? firebaseSignOut(auth).catch(() => {}) : Promise.resolve(),
+        api("POST", "/logout").catch(() => {}),
+      ]);
+      location.replace("/sign-in");
     } catch (err) { toast(err.message); }
   }
 
   return (
     <>
+      {status === "loading" && (
+        <main className="login"><form><img src="/images/logo.png" alt="" /><p className="hint" style={{ textAlign: "center" }}>Loading dashboard…</p></form></main>
+      )}
       {status === "login" && <Login startError={startError} onSignedIn={refresh} />}
       {status === "ready" && data && <Dashboard data={data} refresh={refresh} onSignOut={signOut} />}
       <ThemePicker className="theme-btn" />

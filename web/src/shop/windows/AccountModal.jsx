@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   EmailAuthProvider, GoogleAuthProvider, createUserWithEmailAndPassword, onAuthStateChanged,
   reauthenticateWithCredential, sendPasswordResetEmail, signInWithEmailAndPassword,
@@ -58,6 +58,7 @@ function userInitials(user) {
 }
 
 export default function AccountModal({ open, onClose, onUserChange }) {
+  const redirecting = useRef(false);
   const [user, setUser] = useState(null); // { uid, email, name, photoURL, role }
   const [avatarFailed, setAvatarFailed] = useState(false);
   const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
@@ -78,6 +79,7 @@ export default function AccountModal({ open, onClose, onUserChange }) {
   useEffect(() => {
     if (!auth) return undefined;
     return onAuthStateChanged(auth, async (fbUser) => {
+      if (redirecting.current) return;
       if (!fbUser) {
         setUser(null);
         setHasPasswordProvider(false);
@@ -126,20 +128,25 @@ export default function AccountModal({ open, onClose, onUserChange }) {
   }
 
   async function completeLogin(fbUser, displayName = "") {
-    const idToken = await fbUser.getIdToken(true);
-    const { user: synced } = await sendJson("POST", "/api/auth/sync", { idToken, name: displayName || fbUser.displayName || "" });
-    setUser(synced);
-    onUserChange?.(synced);
-
-    if (synced.role === "admin") {
-      await sendJson("POST", "/api/admin/login", { idToken });
-      location.replace("/admin");
-      return;
+    redirecting.current = true;
+    try {
+      const idToken = await fbUser.getIdToken();
+      const { user: synced } = await sendJson("POST", "/api/auth/sync", { idToken, name: displayName || fbUser.displayName || "" });
+      if (synced.role === "admin") {
+        location.replace("/admin");
+        return;
+      }
+      redirecting.current = false;
+      setUser(synced);
+      onUserChange?.(synced);
+      toast(`Welcome${synced.name ? `, ${synced.name}` : ""}!`);
+      resetMessages("login");
+      onClose?.();
+      if (location.pathname !== "/") location.replace("/");
+    } catch (err) {
+      redirecting.current = false;
+      throw err;
     }
-    toast(`Welcome${synced.name ? `, ${synced.name}` : ""}!`);
-    resetMessages("login");
-    onClose?.();
-    if (location.pathname !== "/") location.replace("/");
   }
 
   async function handleGoogleSignIn() {
@@ -147,10 +154,12 @@ export default function AccountModal({ open, onClose, onUserChange }) {
     setBusy(true);
     setError("");
     setNotice("");
+    redirecting.current = true;
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       await completeLogin(cred.user);
     } catch (err) {
+      redirecting.current = false;
       setError(authError(err));
     }
     setBusy(false);
@@ -167,10 +176,12 @@ export default function AccountModal({ open, onClose, onUserChange }) {
       if (mode === "signup") {
         if (password.length < 8) throw new Error("Password must be at least 8 characters.");
         if (password !== confirmPassword) throw new Error("Passwords do not match.");
+        redirecting.current = true;
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
         await completeLogin(cred.user, name.trim());
       } else if (mode === "login") {
+        redirecting.current = true;
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         await completeLogin(cred.user);
       } else if (mode === "forgot") {
@@ -208,6 +219,7 @@ export default function AccountModal({ open, onClose, onUserChange }) {
         resetMessages("login");
       }
     } catch (err) {
+      redirecting.current = false;
       setError(authError(err));
     }
     setBusy(false);

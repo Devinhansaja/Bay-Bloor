@@ -106,18 +106,8 @@ export default function AuthPage({ initialMode }) {
         }
         if (initialMode === "login") {
           redirecting.current = true;
-          if (synced.role === "admin") {
-            try {
-              await sendJson("POST", "/api/admin/login", { idToken: usedToken });
-              location.replace("/admin");
-              return;
-            } catch {
-              redirecting.current = false;
-            }
-          } else {
-            location.replace("/");
-            return;
-          }
+          location.replace(synced.role === "admin" ? "/admin" : "/");
+          return;
         }
         setUser(synced);
         if (initialMode === "edit-profile") setName(synced.name || "");
@@ -151,14 +141,9 @@ export default function AuthPage({ initialMode }) {
   async function completeAuth(fbUser, displayName = "") {
     redirecting.current = true;
     try {
-      const idToken = await fbUser.getIdToken(true);
+      const idToken = await fbUser.getIdToken();
       const { user: synced } = await sendJson("POST", "/api/auth/sync", { idToken, name: displayName || fbUser.displayName || "" });
-      if (synced.role === "admin") {
-        await sendJson("POST", "/api/admin/login", { idToken });
-        location.replace("/admin");
-        return;
-      }
-      location.replace("/");
+      location.replace(synced.role === "admin" ? "/admin" : "/");
     } catch (err) {
       redirecting.current = false;
       throw err;
@@ -170,10 +155,12 @@ export default function AuthPage({ initialMode }) {
     setBusy(true);
     setError("");
     setNotice("");
+    redirecting.current = true;
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       await completeAuth(cred.user);
     } catch (err) {
+      redirecting.current = false;
       setError(authError(err));
       shake();
       setBusy(false);
@@ -191,12 +178,14 @@ export default function AuthPage({ initialMode }) {
       if (mode === "signup") {
         if (password.length < 8) throw new Error("Password must be at least 8 characters.");
         if (password !== confirmPassword) throw new Error("Passwords do not match.");
+        redirecting.current = true;
         const cred = await createUserWithEmailAndPassword(auth, email.trim(), password);
         if (name.trim()) await updateProfile(cred.user, { displayName: name.trim() });
         await completeAuth(cred.user, name.trim());
         return;
       }
       if (mode === "login") {
+        redirecting.current = true;
         const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
         await completeAuth(cred.user);
         return;
@@ -240,6 +229,7 @@ export default function AuthPage({ initialMode }) {
         }
       }
     } catch (err) {
+      redirecting.current = false;
       setError(authError(err));
       shake();
     }
@@ -281,8 +271,8 @@ export default function AuthPage({ initialMode }) {
   return (
     <>
       <main className="login">
-        {initialMode === "edit-profile" && !authReady ? (
-          <form><img src="/images/logo.png" alt="" /><p className="hint" style={{ textAlign: "center" }}>Loading profile…</p></form>
+        {(initialMode === "edit-profile" || initialMode === "login") && !authReady ? (
+          <form><img src="/images/logo.png" alt="" /><p className="hint" style={{ textAlign: "center" }}>Loading…</p></form>
         ) : user ? (
           mode === "edit-profile" ? (
             <form ref={form} onSubmit={onSubmit}>

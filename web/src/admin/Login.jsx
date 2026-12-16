@@ -103,13 +103,12 @@ export default function Login({ startError, onSignedIn }) {
 
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      const idToken = await cred.user.getIdToken(true);
+      const idToken = await cred.user.getIdToken();
       const user = await syncUser(idToken);
       if (user.role !== "admin") {
         location.replace("/");
         return;
       }
-      await api("POST", "/login", { idToken });
       await onSignedIn();
     } catch (err) {
       setError(authErrorMessage(err));
@@ -138,13 +137,12 @@ export default function Login({ startError, onSignedIn }) {
     setNotice("");
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      const idToken = await cred.user.getIdToken(true);
+      const idToken = await cred.user.getIdToken();
       const user = await syncUser(idToken);
       if (user.role !== "admin") {
         location.replace("/");
         return;
       }
-      await api("POST", "/login", { idToken });
       await onSignedIn();
     } catch (err) {
       setError(authErrorMessage(err));

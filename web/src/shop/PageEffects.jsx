@@ -44,7 +44,7 @@ export function Cursor() {
 export function Intro() {
   const [visible, setVisible] = useState(showIntro);
   useEffect(() => {
-    const timer = setTimeout(() => setVisible(false), 2400);
+    const timer = setTimeout(() => setVisible(false), 900);
     return () => clearTimeout(timer);
   }, []);
   return visible && <div className="intro" aria-hidden="true"><img src="/images/logo.png" alt="" /></div>;
