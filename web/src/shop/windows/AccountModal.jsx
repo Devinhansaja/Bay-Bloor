@@ -371,7 +371,6 @@ export default function AccountModal({ open, onClose, onUserChange }) {
           {mode === "login" && (
             <div className="account-links">
               <button type="button" className="account-link" disabled={busy} onClick={() => resetMessages("forgot")}>Forgot password?</button>
-              <button type="button" className="account-link" disabled={busy} onClick={() => resetMessages("change-pw-guest")}>Change password</button>
             </div>
           )}
           {(mode === "forgot" || mode === "change-pw-guest") && (

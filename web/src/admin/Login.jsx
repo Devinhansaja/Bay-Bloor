@@ -196,7 +196,6 @@ export default function Login({ startError, onSignedIn }) {
         {mode === "login" ? (
           <div className="login-links">
             <button type="button" className="login-link" disabled={busy} onClick={() => switchMode("forgot")}>Forgot password?</button>
-            <button type="button" className="login-link" disabled={busy} onClick={() => switchMode("change")}>Change password</button>
           </div>
         ) : (
           <button type="button" className="login-link" disabled={busy} onClick={() => switchMode("login")}>Back to Sign In</button>

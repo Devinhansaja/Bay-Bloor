@@ -8,10 +8,6 @@ import { toast } from "../../shared/toast.jsx";
 export const METHODS = [
   ["card", "Credit or Debit Card", "Visa, Mastercard, American Express and more.",
     "After you place the order you'll complete payment securely by card. Your card details are never stored on our website."],
-  ["etransfer", "Interac e-Transfer", "Send the total from your bank.",
-    "Place the order, then send the total by Interac e-Transfer from your bank's app. We'll show you the email address and your order number to write in the message. Your order is prepared once the payment arrives."],
-  ["paypal", "PayPal", "Pay with your PayPal account.",
-    "Place the order, then pay the total with PayPal. A button with the amount filled in opens on the next screen. Your order is prepared once the payment arrives."],
 ];
 const PROVINCES = [
   ["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"],

@@ -315,12 +315,10 @@ const PROVINCES = ["AB", "BC", "MB", "NB", "NL", "NS", "NT", "NU", "ON", "PE", "
 const methodSwitches = (settings) => settings.methods_on || { etransfer: false, paypal: false, later: false };
 
 function methodsFor(settings, https) {
-  const on = methodSwitches(settings);
-  const priced = Number.isInteger(settings.shipping_cents); // the total must be known before someone sends money
   return {
     card: paymentsReady(settings, https),
-    etransfer: on.etransfer && priced && EMAIL_RE.test(settings.etransfer_email || "") ? settings.etransfer_email : null,
-    paypal: on.paypal && priced && PAYPAL_RE.test(settings.paypal_me || "") ? settings.paypal_me : null,
+    etransfer: null,
+    paypal: null,
     later: false,
   };
 }

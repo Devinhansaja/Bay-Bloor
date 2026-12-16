@@ -394,7 +394,6 @@ export default function AuthPage({ initialMode }) {
               <>
                 <div className="login-links">
                   <button type="button" className="login-link" disabled={busy} onClick={() => resetMessages("forgot")}>Forgot password?</button>
-                  <button type="button" className="login-link" disabled={busy} onClick={() => resetMessages("change")}>Change password</button>
                 </div>
                 <p className="hint auth-switch">Don't have an account? <a href="/sign-up" className="login-link">Sign up</a></p>
               </>
