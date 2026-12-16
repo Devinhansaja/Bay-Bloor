@@ -2,8 +2,9 @@
 //   { method, route, query, header(name), readBody(limit), ip, https, isOwnSite(origin) }
 // and send back the { status, body, headers } returned here.
 const crypto = require("node:crypto");
-const { CLOUD, DATABASE_READY, LIVE, MONERIS_CONFIGURED, MONERIS_ENV, STRIPE_KEY } = require("./config.js");
+const { ADMIN_EMAILS, CLOUD, DATABASE_READY, LIVE, MONERIS_CONFIGURED, MONERIS_ENV, STRIPE_KEY } = require("./config.js");
 const { asArray, commitBatch, db, ready, getSettings, setSetting, hasPassword, checkPassword, hashToken } = require("./db.js");
+const { verifyIdToken } = require("./database/firestore.js");
 const { HttpError, need } = require("./http.js");
 const {
   cancelUnpaid, cardProvider, cleanMethods, methodSwitches, createCheckout, createManualOrder, createMonerisCheckout,
@@ -80,7 +81,11 @@ async function authSync(req) {
   let decoded;
   try {
     decoded = await verifyIdToken(idToken);
-  } catch {
+  } catch (err) {
+    console.error("verifyIdToken failed:", err?.code || err?.message);
+    if (err?.code === "auth/id-token-expired") {
+      throw new HttpError(401, "Sign-in token expired. Please check your computer's date/time and try again.");
+    }
     throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
   }
   const user = await syncUserRole(decoded, typeof name === "string" ? name : "");
@@ -120,7 +125,11 @@ async function signIn(req) {
   let decoded;
   try {
     decoded = await verifyIdToken(idToken);
-  } catch {
+  } catch (err) {
+    console.error("verifyIdToken failed:", err?.code || err?.message);
+    if (err?.code === "auth/id-token-expired") {
+      throw new HttpError(401, "Sign-in token expired. Please check your computer's date/time and try again.");
+    }
     throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
   }
   const user = await syncUserRole(decoded);

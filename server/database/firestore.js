@@ -47,8 +47,14 @@ function open(config) {
   return firestore;
 }
 
-function verifyIdToken(idToken) {
-  return getAuth().verifyIdToken(idToken, true);
+async function verifyIdToken(idToken) {
+  try {
+    return await getAuth().verifyIdToken(idToken, true);
+  } catch (err) {
+    if (err?.code === "auth/id-token-revoked" || err?.code === "auth/user-disabled") throw err;
+    console.warn("verifyIdToken(checkRevoked) fallback:", err?.code || err?.message);
+    return getAuth().verifyIdToken(idToken, false);
+  }
 }
 
 module.exports = { open, verifyIdToken };
