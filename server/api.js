@@ -59,13 +59,15 @@ const getToken = (req) => String(req.header("cookie") || "").split(/;\s*/).find(
 const cookie = (req, value, seconds) =>
   ({ "Set-Cookie": `${COOKIE}=${value}; HttpOnly; SameSite=Strict; Path=/api/admin; Max-Age=${seconds}${req.https ? "; Secure" : ""}` });
 
+const isAdminRole = (role) => String(role || "").trim().toLowerCase() === "admin";
+
 async function syncUserRole(decoded, fallbackName = "") {
   const uid = decoded.uid;
   const email = String(decoded.email || "").trim().toLowerCase();
   const ref = db.collection("users").doc(uid);
   const snap = await ref.get();
   const existing = snap.exists ? snap.data() : null;
-  const role = ADMIN_EMAILS.has(email) || existing?.role === "admin" ? "admin" : "customer";
+  const role = ADMIN_EMAILS.has(email) || isAdminRole(existing?.role) ? "admin" : "customer";
   const name = String(existing?.name || fallbackName || decoded.name || "").trim().slice(0, 120);
   const photoURL = String(decoded.picture || existing?.photoURL || "").trim().slice(0, 500);
   const now = Date.now();
@@ -111,7 +113,7 @@ async function authUpdateProfile(req) {
   const snap = await ref.get();
   const existing = snap.exists ? snap.data() : null;
   const email = String(decoded.email || "").trim().toLowerCase();
-  const role = ADMIN_EMAILS.has(email) || existing?.role === "admin" ? "admin" : "customer";
+  const role = ADMIN_EMAILS.has(email) || isAdminRole(existing?.role) ? "admin" : "customer";
   const photoURL = String(decoded.picture || existing?.photoURL || "").trim().slice(0, 500);
   const now = Date.now();
   await ref.set({ email, name, photoURL, role, created_at: existing?.created_at || now, updated_at: now }, { merge: true });
@@ -165,7 +167,7 @@ async function requireAdmin(req) {
   if (!data || data.expires <= Date.now() || data.role !== "admin") throw new HttpError(401, "Please sign in.");
   if (ADMIN_EMAILS.has(data.email)) return;
   const userSnap = data.uid ? await db.collection("users").doc(data.uid).get() : null;
-  need(userSnap?.exists && userSnap.data().role === "admin", "Please sign in.", 401);
+  need(userSnap?.exists && isAdminRole(userSnap.data().role), "Please sign in.", 401);
 }
 
 function parseAddress(address) {
