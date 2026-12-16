@@ -70,7 +70,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const [placed, setPlaced] = useState(null);
   const [loading, setLoading] = useState(false);
   const [monerisSession, setMonerisSession] = useState(null);
-  const [cardInfo, setCardInfo] = useState({ number: "", expiry: "", cvv: "" });
+  const [cardInfo, setCardInfo] = useState({ name: "", number: "", expiry: "", cvv: "" });
   const noteBox = useRef(null);
   const monerisRef = useRef(null);
   const delivery = deliveryCost(cart, byId, config.shipping);
@@ -81,6 +81,17 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const isMonerisDirect = card && config.cardProvider === "moneris_direct";
   const isMonerisCard = card && (config.cardProvider === "moneris_direct" || config.cardProvider === "moneris_checkout");
 
+  const detectCardBrand = (v) => {
+    const d = v.replace(/\D/g, "");
+    if (!d) return null;
+    if (/^4/.test(d)) return { id: "visa", label: "Visa" };
+    if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(d)) return { id: "mastercard", label: "Mastercard" };
+    if (/^3[47]/.test(d)) return { id: "amex", label: "Amex" };
+    if (/^(6011|65|64[4-9])/.test(d)) return { id: "discover", label: "Discover" };
+    if (/^35(2[89]|[3-8]\d)/.test(d)) return { id: "jcb", label: "JCB" };
+    return null;
+  };
+  const cardBrand = detectCardBrand(cardInfo.number);
   const formatCardNum = (v) => v.replace(/\D/g, "").slice(0, 19).replace(/(.{4})/g, "$1 ").trim();
   const formatExpiry = (v) => {
     const d = v.replace(/\D/g, "").slice(0, 4);
@@ -93,7 +104,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
       monerisRef.current?.closeCheckout?.("");
       monerisRef.current = null;
       setMonerisSession(null);
-      setCardInfo({ number: "", expiry: "", cvv: "" });
+      setCardInfo({ name: "", number: "", expiry: "", cvv: "" });
       setPlaced(null);
       setAgreed(false);
     }
@@ -194,7 +205,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
         const data = await send("/api/checkout", payload);
         if (data.provider === "moneris_direct") {
           try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
-          setCardInfo({ number: "", expiry: "", cvv: "" });
+          setCardInfo({ name: "", number: "", expiry: "", cvv: "" });
           clearCart();
           setNote("");
           setPlaced({ ...data, method: "card" });
@@ -276,7 +287,25 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
                     {chosen === id && (
                       id === "card" && isMonerisDirect ? (
                         <div className="co-card-fields">
-                          <label className="pay-field wide">Card number *
+                          <label className="pay-field wide">Name on card *
+                            <input type="text" autoComplete="cc-name" required maxLength="100" placeholder="Name as shown on card"
+                              value={cardInfo.name} onChange={(e) => setCardInfo({ ...cardInfo, name: e.target.value })} />
+                          </label>
+                          <label className="pay-field wide">
+                            <span className="card-label-row">
+                              <span>Card number *</span>
+                              <span className="card-brands" aria-live="polite">
+                                {cardBrand ? (
+                                  <span className={cx("card-brand-pill active", cardBrand.id)}>{cardBrand.label}</span>
+                                ) : (
+                                  <>
+                                    <span className="card-brand-pill">Visa</span>
+                                    <span className="card-brand-pill">Mastercard</span>
+                                    <span className="card-brand-pill">Amex</span>
+                                  </>
+                                )}
+                              </span>
+                            </span>
                             <input type="text" inputMode="numeric" autoComplete="cc-number" required maxLength="23" placeholder="4532 0151 1283 0366"
                               value={cardInfo.number} onChange={(e) => setCardInfo({ ...cardInfo, number: formatCardNum(e.target.value) })} />
                           </label>
@@ -285,7 +314,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
                               value={cardInfo.expiry} onChange={(e) => setCardInfo({ ...cardInfo, expiry: formatExpiry(e.target.value) })} />
                           </label>
                           <label className="pay-field">Security code (CVV) *
-                            <input type="password" inputMode="numeric" autoComplete="cc-csc" required maxLength="4" placeholder="123"
+                            <input type="password" inputMode="numeric" autoComplete="cc-csc" required maxLength="4" placeholder={cardBrand?.id === "amex" ? "1234" : "123"}
                               value={cardInfo.cvv} onChange={(e) => setCardInfo({ ...cardInfo, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
                           </label>
                         </div>

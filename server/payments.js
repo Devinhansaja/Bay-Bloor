@@ -28,6 +28,8 @@ function luhnOk(digits) {
 }
 
 function cleanCard(card) {
+  const name = typeof card?.name === "string" ? card.name.trim().slice(0, 100) : "";
+  need(name.length >= 2, "Please enter the name on your card.");
   const pan = String(card?.number || "").replace(/\D/g, "");
   need(pan.length >= 13 && pan.length <= 19 && luhnOk(pan), "Please enter a valid card number.");
   const exp = String(card?.expiry || "").replace(/\D/g, "");
