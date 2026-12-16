@@ -100,7 +100,7 @@ function paymentChecklist(settings, https) {
   if (MONERIS_CONFIGURED) {
     return [
       { ok: Boolean(MONERIS_STORE_ID && MONERIS_API_TOKEN), text: `Moneris Store ID & API Token added ${place}` },
-      { ok: https || MONERIS_ENV !== "prod", text: "Secure https:// web address (required for live payments)" },
+      { ok: https || !CLOUD || MONERIS_ENV !== "prod", text: "Secure https:// web address (required for live payments)" },
       { ok: Number.isInteger(settings.shipping_cents), text: "Delivery fee saved below" },
       { ok: settings.payments_on === true, text: "Online payments switched on below" },
     ];
