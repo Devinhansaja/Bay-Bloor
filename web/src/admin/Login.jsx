@@ -29,6 +29,17 @@ function authErrorMessage(err) {
   }
 }
 
+async function syncUser(idToken) {
+  const r = await fetch("/api/auth/sync", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ idToken }),
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(data.error || "Sign in failed. Please try again.");
+  return data.user;
+}
+
 export default function Login({ startError, onSignedIn }) {
   const form = useRef(null);
   const [mode, setMode] = useState("login"); // "login" | "forgot" | "change"
@@ -92,13 +103,13 @@ export default function Login({ startError, onSignedIn }) {
 
     try {
       const cred = await signInWithEmailAndPassword(auth, email.trim(), password);
-      try {
-        const idToken = await cred.user.getIdToken();
-        await api("POST", "/login", { idToken });
-      } catch (serverErr) {
-        await signOut(auth).catch(() => {});
-        throw serverErr;
+      const idToken = await cred.user.getIdToken(true);
+      const user = await syncUser(idToken);
+      if (user.role !== "admin") {
+        location.replace("/");
+        return;
       }
+      await api("POST", "/login", { idToken });
       await onSignedIn();
     } catch (err) {
       setError(authErrorMessage(err));
@@ -127,13 +138,13 @@ export default function Login({ startError, onSignedIn }) {
     setNotice("");
     try {
       const cred = await signInWithPopup(auth, googleProvider);
-      try {
-        const idToken = await cred.user.getIdToken(true);
-        await api("POST", "/login", { idToken });
-      } catch (serverErr) {
-        await signOut(auth).catch(() => {});
-        throw serverErr;
+      const idToken = await cred.user.getIdToken(true);
+      const user = await syncUser(idToken);
+      if (user.role !== "admin") {
+        location.replace("/");
+        return;
       }
+      await api("POST", "/login", { idToken });
       await onSignedIn();
     } catch (err) {
       setError(authErrorMessage(err));

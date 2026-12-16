@@ -17,6 +17,7 @@ export default defineConfig({
     rolldownOptions: { input: { shop: here("index.html"), admin: here("admin.html"), signin: here("sign-in.html"), signup: here("sign-up.html"), profile: here("profile.html") } },
   },
   server: {
+    headers: { "Cross-Origin-Opener-Policy": "same-origin-allow-popups" },
     proxy: { "/api": proxy, "/images": proxy },
     fs: { allow: [here("."), here("../node_modules")] }, // keeps the database and .env private while developing
   },
