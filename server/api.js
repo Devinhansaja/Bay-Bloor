@@ -10,7 +10,7 @@ const {
   DEFAULT_SHIPPING, cancelUnpaid, cardProvider, cleanMethods, methodSwitches, createCheckout, createManualOrder, createMonerisCheckout,
   createMonerisDirectPurchase, handleWebhook, markPaidByHand, methodsFor, paymentChecklist, paymentsReady, syncSession, verifyMonerisReceipt,
 } = require("./payments.js");
-const { MAX_BYTES, savePhoto } = require("./photos.js");
+const { MAX_BYTES, getPhoto, savePhoto } = require("./photos.js");
 const { addCategory, allCategories, cleanCategory, deleteCategory, moveCategory, updateCategory } = require("./categories.js");
 const {
   addGalleryPhoto, allGallery, cleanGalleryPhoto, deleteGalleryPhoto, liveGallery, moveGalleryPhoto, updateGalleryPhoto,
@@ -438,6 +438,19 @@ async function route(req) {
   if (path === "/api/moneris/receipt" && method === "POST") return monerisReceipt(req);
   if (path === "/api/order-request" && method === "POST") return orderRequest(req);
   if (path === "/api/order" && method === "GET") return orderState(req);
+  if (path.startsWith("/api/photo/") && get) {
+    const photo = await getPhoto(path.slice("/api/photo/".length));
+    need(photo, "Not found.", 404);
+    return {
+      status: 200,
+      raw: true,
+      body: photo.bytes,
+      headers: {
+        "Content-Type": photo.contentType,
+        "Cache-Control": "public, max-age=31536000, immutable",
+      },
+    };
+  }
   if (path === "/api/products" && get) return reply(await shopProducts(), PUBLIC_CACHE);
   if (path === "/api/promos" && get) return reply(await livePromos(), PUBLIC_CACHE);
   if (path === "/api/gallery" && get) return reply(await liveGallery(), PUBLIC_CACHE);
@@ -462,7 +475,8 @@ async function handleApi(req) {
   const headers = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" };
   try {
     const answer = await route(req);
-    return { ...answer, headers: { ...headers, ...answer.headers }, body: JSON.stringify(answer.body) };
+    const body = answer.raw ? answer.body : JSON.stringify(answer.body);
+    return { status: answer.status, headers: { ...headers, ...answer.headers }, body };
   } catch (e) {
     const expected = e instanceof HttpError;
     if (!expected) console.error(`${req.method} ${req.route}: ${e.message}`);

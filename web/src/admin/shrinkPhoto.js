@@ -10,7 +10,8 @@ export async function shrinkPhoto(file, maxBytes) {
   try { picture = await createImageBitmap(file); } catch { throw new Error(`${file.name} couldn't be opened. Please use a JPG, PNG or WebP photo.`); }
   try {
     let side = MAX_SIDE;
-    for (let attempt = 0; attempt < 4; attempt++) {
+    let quality = 0.86;
+    for (let attempt = 0; attempt < 6; attempt++) {
       const scale = Math.min(1, side / Math.max(picture.width, picture.height));
       const canvas = document.createElement("canvas");
       canvas.width = Math.max(1, Math.round(picture.width * scale));
@@ -20,9 +21,10 @@ export async function shrinkPhoto(file, maxBytes) {
       context.fillRect(0, 0, canvas.width, canvas.height);
       context.imageSmoothingQuality = "high";
       context.drawImage(picture, 0, 0, canvas.width, canvas.height);
-      const photo = await toJpeg(canvas, 0.88);
+      const photo = await toJpeg(canvas, quality);
       if (photo && photo.size <= maxBytes) return photo;
-      side *= 0.75;
+      side *= 0.78;
+      quality = Math.max(0.68, quality - 0.04);
     }
   } finally {
     picture.close();
