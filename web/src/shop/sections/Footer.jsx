@@ -1,6 +1,6 @@
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { EMAIL, PHONE, PHONE_LINK, openEmail } from "../catalogue.js";
+import { EMAIL, openEmail } from "../catalogue.js";
 import { Reveal } from "../PageEffects.jsx";
 import { ChristmasCredit } from "../christmas/Credit.jsx";
 import { FilterLink, useShop } from "../ShopContext.jsx";
@@ -92,7 +92,6 @@ export function Footer() {
       <div className="footer-contact">
         <div className="wrap">
           <p>Bay and Bloor Designers Inc. First Canadian Place, 5700-100 King Street, Toronto ON Canada. M5X 1C7</p>
-          <p>Hotline : <a href={PHONE_LINK}>{PHONE}</a></p>
           <p><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
         </div>
         <p className="copyright">Copyright © {YEAR} Bay &amp; Bloor Designers</p>

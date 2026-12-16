@@ -40,7 +40,7 @@ export default function Products({ data, refresh }) {
             <span>
               <b>{p.name}</b>
               {p.tagNo && <small>#{p.tagNo}</small>}
-              {p.price ? money(p.price) : "Contact for price"}
+              {p.price ? money(p.price) : "No price set"}
               {!p.visible && <><br /><i className="pill">Hidden</i></>}
               <Stock product={p} />
             </span>

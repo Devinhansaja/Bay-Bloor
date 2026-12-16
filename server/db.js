@@ -18,7 +18,7 @@ if (DATABASE_READY) {
 }
 
 // Raise this when starter data / migrations change.
-const VERSION = 7;
+const VERSION = 8;
 
 /** Parses an array field whether stored natively in Firestore or as legacy JSON text. */
 const asArray = (v) => {
@@ -72,6 +72,30 @@ async function storeChanges7() {
     if (tags.includes("women-yoga")) {
       const moved = [...new Set(tags.map((tag) => (tag === "women-yoga" ? "women-ballroom" : tag)))];
       ops.push((b) => b.update(dressRef, { tags: moved }));
+    }
+  }
+  if (ops.length) await commitBatch(ops);
+}
+
+// Version 8: Move the 10 display-only costumes out of products (they live in Gallery) and leave Casual Wear blank for now.
+const GALLERY_ONLY_PRODUCT_IDS = [
+  "peach_dress", "red_gown", "red_bow_gown", "pink_lace", "navy_dress",
+  "floral_dress", "green_suit", "beige_outfit", "holiday_dress", "sailor_costume",
+];
+async function storeChanges8() {
+  const ops = [];
+  for (const id of GALLERY_ONLY_PRODUCT_IDS) {
+    ops.push((b) => b.delete(db.collection("products").doc(id)));
+  }
+  const casualSnap = await db.collection("products").select("tags").get();
+  for (const doc of casualSnap.docs) {
+    if (GALLERY_ONLY_PRODUCT_IDS.includes(doc.id)) continue;
+    const tags = asArray(doc.data().tags);
+    if (tags.includes("men-casual") || tags.includes("women-casual")) {
+      const next = tags.filter((t) => t !== "men-casual" && t !== "women-casual");
+      if (!next.some((t) => t.startsWith("men-") || t === "men") && tags.includes("men-casual")) next.push("men");
+      if (!next.some((t) => t.startsWith("women-") || t === "women") && tags.includes("women-casual")) next.push("women");
+      ops.push((b) => b.update(doc.ref, { tags: next }));
     }
   }
   if (ops.length) await commitBatch(ops);
@@ -173,6 +197,9 @@ async function prepare() {
   }
   if ((settings.version ?? 0) < 7) {
     await storeChanges7();
+  }
+  if ((settings.version ?? 0) < 8) {
+    await storeChanges8();
   }
   if (settings.version !== VERSION) {
     await setSetting("version", VERSION);

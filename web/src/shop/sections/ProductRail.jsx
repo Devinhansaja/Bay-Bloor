@@ -7,9 +7,9 @@ import { FilterLink, useShop } from "../ShopContext.jsx";
 import Price from "../Price.jsx";
 
 function QuickButton({ product: p, image }) {
-  const { addToCart, askPrice, openProduct } = useShop();
+  const { addToCart, openProduct } = useShop();
   if (p.inStock === false) return <button className="card-add" disabled>Sold Out</button>;
-  if (!hasPrice(p)) return <button className="card-add" onClick={() => askPrice(p)}>Ask for Price</button>;
+  if (!hasPrice(p)) return <button className="card-add" disabled>Coming Soon</button>;
   if (p.sizes.length > 1 || coloursOf(p).length > 1) {
     return <button className="card-add" onClick={() => openProduct(p.id)}>{coloursOf(p).length > 1 ? "Choose Options" : "Choose Size"} <Icon name="arrow" /></button>;
   }

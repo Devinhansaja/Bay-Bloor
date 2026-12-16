@@ -3,7 +3,7 @@ import Dialog from "../../shared/Dialog.jsx";
 import { cx, money } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
-import { EMAIL, NO_SIZE, PHONE, PHONE_LINK, deliveryCost, photoOf, photoUrl } from "../catalogue.js";
+import { EMAIL, NO_SIZE, deliveryCost, photoOf, photoUrl } from "../catalogue.js";
 import { useShop } from "../ShopContext.jsx";
 import { DETAILS_KEY, DetailsForm, METHODS, Placed, loadDetails } from "./checkout-parts.jsx";
 import "../../styles/checkout.css";
@@ -138,8 +138,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
                 <legend>Payment method</legend>
                 {methods.length === 0 && (
                   <p className="pay-none">
-                    Online ordering is being set up. To order now, call <a href={PHONE_LINK}>{PHONE}</a> or
-                    email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
+                    Online ordering is being set up. Please email <a href={`mailto:${EMAIL}`}>{EMAIL}</a>.
                   </p>
                 )}
                 {methods.map(([id, name, line, more]) => (

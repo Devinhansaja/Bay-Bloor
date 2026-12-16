@@ -11,7 +11,7 @@ export const DEFAULT_SIZES = ["S", "M", "L", "XL", "XXL"];
 
 /* ---------- Product helpers ---------- */
 export const hasPrice = (p) => p.price > 0; // without a price, customers ask by email instead of buying
-export const priceText = (p) => (hasPrice(p) ? money(p.price) : "Contact us for price");
+export const priceText = (p) => (hasPrice(p) ? money(p.price) : "Coming soon");
 export const photoOf = (p) => p.photos[0] || "images/logo.png";
 export const sizesOf = (p) => (p.sizes?.length ? p.sizes : DEFAULT_SIZES);
 export const coloursOf = (p) => p.colours || [];

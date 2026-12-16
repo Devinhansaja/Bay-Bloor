@@ -3,7 +3,6 @@ import { cx } from "../../shared/format.js";
 import { useScrollFrame } from "../../shared/hooks.js";
 import Icon from "../../shared/Icon.jsx";
 import ThemePicker from "../../shared/theme.jsx";
-import { PHONE_LINK } from "../catalogue.js";
 import { closeGallery, openGallery } from "../gallery.js";
 import { FilterLink, useShop } from "../ShopContext.jsx";
 
@@ -59,7 +58,6 @@ export default function Header({ onOpenCart }) {
             value={query} onChange={(e) => setQuery(e.target.value)} />
         </form>
         <ThemePicker className="icon-btn" />
-        <a className="icon-btn call" href={PHONE_LINK} aria-label="Call us"><Icon name="phone" /></a>
         <button className="icon-btn" aria-label="Show wishlist" onClick={() => { closeGallery(); setFilter("wishlist"); goToProducts(); }}>
           <Icon name="heart" /><Badge id="wishCount" count={wishlist.length} />
         </button>

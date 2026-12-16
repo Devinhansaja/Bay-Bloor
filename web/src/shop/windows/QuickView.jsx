@@ -21,19 +21,29 @@ function details(p) {
   return [p.tagNo && `Item #${p.tagNo}`, delivery].filter(Boolean).join(" · ");
 }
 
+/** Products in the same specific category as `product` (preferring sub-categories over main categories). */
+function sameCategoryItems(product, products, cats) {
+  if (!product) return [];
+  const tags = product.tags.filter((t) => t !== "featured");
+  const subTag = tags.find((t) => cats.catById.get(t)?.parent);
+  const matchTags = subTag ? [subTag] : tags;
+  if (!matchTags.length) return [product];
+  const list = products.filter((o) => o.tags.some((t) => matchTags.includes(t)));
+  return list.length ? list : [product];
+}
+
 /** The words and options. It starts fresh for each product. */
-function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
-  const { products, addToCart, askPrice, openProduct } = useShop();
+function ProductInfo({ product: p, categoryItems, image, activePhoto, onPhoto, onBuyNow }) {
+  const { addToCart, openProduct } = useShop();
   const sizes = sizesOf(p);
   const colours = coloursOf(p);
   const [size, setSize] = useState(onlyOption(sizes));
   const [colour, setColour] = useState(onlyOption(colours));
   const soldOut = p.inStock === false;
-  const ask = !soldOut && !hasPrice(p);
+  const priced = hasPrice(p);
 
-  // Several photos: show them all. One photo: suggest other pieces from the same collection.
   const gallery = p.photos.length > 1;
-  const similar = gallery ? [] : products.filter((o) => o !== p && o.tags.some((t) => t !== "featured" && p.tags.includes(t))).slice(0, 4);
+  const hasCategorySiblings = categoryItems.length > 1;
 
   const validate = () => {
     if (!size) { toast("Please select a size first"); return false; }
@@ -42,12 +52,11 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
   };
 
   const onAdd = () => {
-    if (ask) askPrice(p);
-    else if (validate()) addToCart(p, { size, colour, image: image.current });
+    if (priced && validate()) addToCart(p, { size, colour, image: image.current });
   };
 
   const onBuy = () => {
-    if (!validate()) return;
+    if (!priced || !validate()) return;
     if (addToCart(p, { size, colour, image: image.current, silent: true })) onBuyNow?.();
   };
 
@@ -66,6 +75,18 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
           </div>
         </>
       )}
+      {hasCategorySiblings && (
+        <>
+          <h4 className="qv-photos-label">More in This Category</h4>
+          <div className="thumbs">
+            {categoryItems.map((o) => (
+              <button key={o.id} className={cx(o.id === p.id && "active")} aria-label={`View ${o.name}`} onClick={() => openProduct(o.id)}>
+                <img src={photoUrl(photoOf(o))} alt="" />
+              </button>
+            ))}
+          </div>
+        </>
+      )}
       <p className="qv-price"><Price product={p} /></p>
       <p className="qv-meta">{details(p)}</p>
       <h4>{sizes.length > 1 ? "Select Size" : "Size"}</h4>
@@ -79,26 +100,16 @@ function ProductInfo({ product: p, image, activePhoto, onPhoto, onBuyNow }) {
         </div>
       )}
       <div className="qv-actions">
-        <button className="qv-btn qv-add" id="qvAdd" disabled={soldOut} aria-label={ask ? "Ask for the price by email" : undefined} onClick={onAdd}>
-          {soldOut ? "Sold Out" : ask ? "Ask for Price" : "Add to Bag"}
+        <button className="qv-btn qv-add" id="qvAdd" disabled={soldOut || !priced} onClick={onAdd}>
+          {soldOut ? "Sold Out" : !priced ? "Coming Soon" : "Add to Bag"}
         </button>
-        {!soldOut && !ask && (
+        {!soldOut && priced && (
           <button className="qv-btn qv-buy" id="qvBuy" onClick={onBuy}>
             Buy Now
           </button>
         )}
       </div>
       {p.desc && <p id="qvDesc">{p.desc}</p>}
-      {!gallery && similar.length > 0 && (
-        <>
-          <h4>You May Also Like</h4>
-          <div className="thumbs">
-            {similar.map((o) => (
-              <button key={o.id} aria-label={`View ${o.name}`} onClick={() => openProduct(o.id)}><img src={photoUrl(photoOf(o))} alt="" /></button>
-            ))}
-          </div>
-        </>
-      )}
     </div>
   );
 }
@@ -118,29 +129,45 @@ function Photo({ photo, name, image }) {
 }
 
 export default function QuickView({ onBuyNow }) {
-  const { byId, quick, closeProduct } = useShop();
+  const { products, byId, cats, quick, openProduct, closeProduct } = useShop();
   const image = useRef(null);
   const [picked, setPicked] = useState({ visit: 0, photo: "" });
   const product = byId.get(quick.id);
   const photos = product ? (product.photos.length ? product.photos : [photoOf(product)]) : [];
   const photo = product && (picked.visit === quick.visit ? picked.photo : photos[0]);
   const photoIndex = Math.max(0, photos.indexOf(photo));
-  const go = (step) => setPicked({ visit: quick.visit, photo: photos[(photoIndex + step + photos.length) % photos.length] });
+
+  const categoryItems = sameCategoryItems(product, products, cats);
+  const categoryIndex = product ? Math.max(0, categoryItems.findIndex((o) => o.id === product.id)) : 0;
+
+  // Multi-photo items cycle their own photos; single-photo items cycle same-category items.
+  const multiPhoto = photos.length > 1;
+  const showArrows = multiPhoto || categoryItems.length > 1;
+  const go = (step) => {
+    if (multiPhoto) {
+      setPicked({ visit: quick.visit, photo: photos[(photoIndex + step + photos.length) % photos.length] });
+    } else if (categoryItems.length > 1) {
+      const next = categoryItems[(categoryIndex + step + categoryItems.length) % categoryItems.length];
+      if (next) openProduct(next.id);
+    }
+  };
+  const currentNum = multiPhoto ? photoIndex + 1 : categoryIndex + 1;
+  const totalNum = multiPhoto ? photos.length : categoryItems.length;
 
   return (
     <Dialog open={quick.open} onClose={closeProduct} className="modal quick" id="quick" aria-labelledby="qvName">
       <button className="icon-btn close" aria-label="Close" onClick={closeProduct}><Icon name="close" /></button>
       {product && (
         <>
-          <ProductInfo key={quick.visit} product={product} image={image} activePhoto={photo}
+          <ProductInfo key={quick.visit} product={product} categoryItems={categoryItems} image={image} activePhoto={photo}
             onPhoto={(next) => setPicked({ visit: quick.visit, photo: next })} onBuyNow={onBuyNow} />
           <div className="qv-stage">
             <Photo photo={photo} name={product.name} image={image} />
-            {photos.length > 1 && (
+            {showArrows && (
               <div className="qv-nav">
-                <button aria-label="Previous photo" onClick={() => go(-1)}>‹</button>
-                <span>{pad(photoIndex + 1)} / {pad(photos.length)}</span>
-                <button aria-label="Next photo" onClick={() => go(1)}>›</button>
+                <button aria-label={multiPhoto ? "Previous photo" : "Previous item in category"} onClick={() => go(-1)}>‹</button>
+                <span>{pad(currentNum)} / {pad(totalNum)}</span>
+                <button aria-label={multiPhoto ? "Next photo" : "Next item in category"} onClick={() => go(1)}>›</button>
               </div>
             )}
           </div>
