@@ -110,6 +110,7 @@
 .co-method b { display: block; font-size: 14px; }
 .co-method small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.45; }
 .co-method-more { margin: 0 14px 14px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 9%, transparent); color: var(--muted); font-size: 13px; line-height: 1.6; animation: rise .3s both; }
+.co-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 14px 14px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 8%, transparent); }
 .co-privacy { margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .co-agree { display: flex; gap: 10px; margin-top: 12px; align-items: flex-start; cursor: pointer; font-size: 13px; line-height: 1.5; }
 .co-agree input { flex: none; width: 17px; height: 17px; margin-top: 2px; accent-color: var(--star); }

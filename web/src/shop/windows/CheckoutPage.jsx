@@ -70,6 +70,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const [placed, setPlaced] = useState(null);
   const [loading, setLoading] = useState(false);
   const [monerisSession, setMonerisSession] = useState(null);
+  const [cardInfo, setCardInfo] = useState({ number: "", expiry: "", cvv: "" });
   const noteBox = useRef(null);
   const monerisRef = useRef(null);
   const delivery = deliveryCost(cart, byId, config.shipping);
@@ -77,7 +78,14 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const methods = METHODS.filter(([id]) => config.methods?.[id]);
   const chosen = methods.some(([id]) => id === method) ? method : methods[0]?.[0] || "";
   const card = chosen === "card";
-  const isMonerisCard = card && config.cardProvider === "moneris";
+  const isMonerisDirect = card && config.cardProvider === "moneris_direct";
+  const isMonerisCard = card && (config.cardProvider === "moneris_direct" || config.cardProvider === "moneris_checkout");
+
+  const formatCardNum = (v) => v.replace(/\D/g, "").slice(0, 19).replace(/(.{4})/g, "$1 ").trim();
+  const formatExpiry = (v) => {
+    const d = v.replace(/\D/g, "").slice(0, 4);
+    return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
+  };
 
   // A finished order isn't shown again the next time checkout opens.
   useEffect(() => {
@@ -85,6 +93,7 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
       monerisRef.current?.closeCheckout?.("");
       monerisRef.current = null;
       setMonerisSession(null);
+      setCardInfo({ number: "", expiry: "", cvv: "" });
       setPlaced(null);
       setAgreed(false);
     }
@@ -177,7 +186,22 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
       const { line1, line2, city, state, postal_code, country, ...person } = details;
       const customer = { ...person, address: { line1, line2, city, state, postal_code, country: country || "CA" } };
       if (card) {
-        const data = await send("/api/checkout", isMonerisCard ? { items: cart, note: note.trim(), customer } : { items: cart, note: note.trim() });
+        const payload = isMonerisDirect
+          ? { items: cart, note: note.trim(), customer, card: cardInfo }
+          : isMonerisCard
+            ? { items: cart, note: note.trim(), customer }
+            : { items: cart, note: note.trim() };
+        const data = await send("/api/checkout", payload);
+        if (data.provider === "moneris_direct") {
+          try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
+          setCardInfo({ number: "", expiry: "", cvv: "" });
+          clearCart();
+          setNote("");
+          setPlaced({ ...data, method: "card" });
+          document.querySelector(".checkout-page .co-scroll")?.scrollTo(0, 0);
+          setLoading(false);
+          return;
+        }
         if (data.provider === "moneris") {
           try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
           setMonerisSession(data);
@@ -249,7 +273,24 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
                       <span className={`pay-icon pay-${id}`} aria-hidden="true" />
                       <span><b>{name}</b><small>{line}</small></span>
                     </label>
-                    {chosen === id && <p className="co-method-more">{more}</p>}
+                    {chosen === id && (
+                      id === "card" && isMonerisDirect ? (
+                        <div className="co-card-fields">
+                          <label className="pay-field wide">Card number *
+                            <input type="text" inputMode="numeric" autoComplete="cc-number" required maxLength="23" placeholder="4532 0151 1283 0366"
+                              value={cardInfo.number} onChange={(e) => setCardInfo({ ...cardInfo, number: formatCardNum(e.target.value) })} />
+                          </label>
+                          <label className="pay-field">Expiry (MM/YY) *
+                            <input type="text" inputMode="numeric" autoComplete="cc-exp" required maxLength="5" placeholder="MM/YY"
+                              value={cardInfo.expiry} onChange={(e) => setCardInfo({ ...cardInfo, expiry: formatExpiry(e.target.value) })} />
+                          </label>
+                          <label className="pay-field">Security code (CVV) *
+                            <input type="password" inputMode="numeric" autoComplete="cc-csc" required maxLength="4" placeholder="123"
+                              value={cardInfo.cvv} onChange={(e) => setCardInfo({ ...cardInfo, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+                          </label>
+                        </div>
+                      ) : <p className="co-method-more">{more}</p>
+                    )}
                   </div>
                 ))}
               </fieldset>

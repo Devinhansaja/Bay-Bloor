@@ -8,7 +8,54 @@ const { asArray, db } = require("./db.js");
 const { HttpError, need } = require("./http.js");
 const { MAX_PER_ORDER } = require("./products.js");
 
-const cardProvider = () => (MONERIS_CONFIGURED ? "moneris" : STRIPE_KEY ? "stripe" : null);
+const cardProvider = () => (MONERIS_CONFIGURED ? (MONERIS_CHECKOUT_ID ? "moneris_checkout" : "moneris_direct") : STRIPE_KEY ? "stripe" : null);
+
+const xmlEscape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+const xmlTag = (xml, tag) => {
+  const m = xml.match(new RegExp(`<${tag}>([\\s\\S]*?)</${tag}>`, "i"));
+  return m ? m[1].trim() : "";
+};
+
+function luhnOk(digits) {
+  let sum = 0, alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = digits.charCodeAt(i) - 48;
+    if (alt) { n *= 2; if (n > 9) n -= 9; }
+    sum += n;
+    alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+
+function cleanCard(card) {
+  const pan = String(card?.number || "").replace(/\D/g, "");
+  need(pan.length >= 13 && pan.length <= 19 && luhnOk(pan), "Please enter a valid card number.");
+  const exp = String(card?.expiry || "").replace(/\D/g, "");
+  need(exp.length === 4 || exp.length === 6, "Enter expiry as MM/YY.");
+  const mm = exp.slice(0, 2);
+  const yy = exp.length === 6 ? exp.slice(4, 6) : exp.slice(2, 4);
+  const month = Number(mm);
+  need(month >= 1 && month <= 12, "Enter a valid expiry month (01-12).");
+  const cvv = String(card?.cvv || "").replace(/\D/g, "");
+  need(cvv.length === 3 || cvv.length === 4, "Enter a valid 3 or 4 digit security code (CVV).");
+  // Moneris expects expdate in YYMM format.
+  return { pan, expdate: `${yy}${mm}`, cvv };
+}
+
+async function monerisDirectRequest(xmlBody) {
+  const endpoint = MONERIS_ENV === "qa"
+    ? "https://esqa.moneris.com/gateway2/servlet/MpgRequest"
+    : "https://www3.moneris.com/gateway2/servlet/MpgRequest";
+  const r = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "text/xml; charset=utf-8" },
+    body: xmlBody,
+    signal: AbortSignal.timeout(25_000),
+  });
+  const text = await r.text();
+  if (!r.ok) throw new Error(`Moneris HTTP ${r.status}`);
+  return text;
+}
 
 async function monerisRequest(payload) {
   const endpoint = MONERIS_ENV === "qa"
@@ -53,7 +100,6 @@ function paymentChecklist(settings, https) {
   if (MONERIS_CONFIGURED) {
     return [
       { ok: Boolean(MONERIS_STORE_ID && MONERIS_API_TOKEN), text: `Moneris Store ID & API Token added ${place}` },
-      { ok: Boolean(MONERIS_CHECKOUT_ID), text: `Moneris Checkout ID added ${place} (Moneris MRC > Admin > Moneris Checkout Config)` },
       { ok: https || MONERIS_ENV !== "prod", text: "Secure https:// web address (required for live payments)" },
       { ok: Number.isInteger(settings.shipping_cents), text: "Delivery fee saved below" },
       { ok: settings.payments_on === true, text: "Online payments switched on below" },
@@ -506,7 +552,85 @@ async function verifyMonerisReceipt(ticket) {
   };
 }
 
+/** Processes a direct card purchase via Moneris Gateway XML API (Store ID + API Token only, no Checkout ID). */
+async function createMonerisDirectPurchase(body, settings) {
+  need(MONERIS_READY, "Moneris payment gateway is not configured yet.", 503);
+  const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
+  const customer = cleanCustomer(body.customer);
+  const card = cleanCard(body.card);
+  const { items, subtotal, shipping } = await checkBag(body.items, note, settings);
+  const total = subtotal + shipping;
+
+  const id = `BB-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
+  const orderRef = db.collection("orders").doc(id);
+  await orderRef.set({
+    created_at: Date.now(), paid_at: null, payment: "pending", status: "new",
+    session_id: null, payment_intent: null, live: MONERIS_ENV === "prod",
+    subtotal, shipping, tax: 0, total,
+    name: customer.name, email: customer.email, phone: customer.phone, address: customer.address,
+    note, items, stock_short: false, method: "card",
+  });
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<request>
+  <store_id>${xmlEscape(MONERIS_STORE_ID)}</store_id>
+  <api_token>${xmlEscape(MONERIS_API_TOKEN)}</api_token>
+  <purchase>
+    <order_id>${xmlEscape(id)}</order_id>
+    <cust_id>${xmlEscape(customer.email.slice(0, 50))}</cust_id>
+    <amount>${(total / 100).toFixed(2)}</amount>
+    <pan>${card.pan}</pan>
+    <expdate>${card.expdate}</expdate>
+    <crypt_type>7</crypt_type>
+    <cvd_info>
+      <cvd_indicator>1</cvd_indicator>
+      <cvd_value>${card.cvv}</cvd_value>
+    </cvd_info>
+  </purchase>
+</request>`;
+
+  let replyXml;
+  try {
+    replyXml = await monerisDirectRequest(xml);
+  } catch (e) {
+    console.error(`Moneris direct order ${id}: ${e.message}`);
+    await orderRef.update({ payment: "failed" }).catch(() => {});
+    throw new HttpError(502, "Payment could not be processed. Please try again.");
+  }
+
+  const complete = xmlTag(replyXml, "Complete").toLowerCase() === "true";
+  const codeText = xmlTag(replyXml, "ResponseCode");
+  const code = codeText === "" || codeText === "null" ? NaN : Number(codeText);
+  const approved = complete && Number.isFinite(code) && code >= 0 && code < 50;
+  const refNum = xmlTag(replyXml, "ReferenceNum") || xmlTag(replyXml, "TransID") || xmlTag(replyXml, "AuthCode") || id;
+
+  if (!approved) {
+    const msg = xmlTag(replyXml, "Message");
+    console.error(`Moneris declined ${id}: code=${codeText} msg=${msg}`);
+    await orderRef.update({ payment: "failed" }).catch(() => {});
+    throw new HttpError(402, "Card payment was declined. Please check your card details or try another card.");
+  }
+
+  await db.runTransaction(async (tx) => {
+    const snap = await tx.get(orderRef);
+    if (!snap.exists) return;
+    const current = snap.data();
+    if (["paid", "refunded", "part_refunded"].includes(current.payment)) return;
+    const { updates, stockShort } = await planStockDeduction(tx, current.items);
+    tx.update(orderRef, {
+      payment: "paid",
+      paid_at: Date.now(),
+      payment_intent: refNum,
+      stock_short: Boolean(current.stock_short) || stockShort,
+    });
+    for (const u of updates) tx.update(u.ref, { qty: u.qty });
+  });
+
+  return { provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, total };
+}
+
 module.exports = {
-  cardProvider, paymentChecklist, paymentsReady, createCheckout, createMonerisCheckout, verifyMonerisReceipt, syncSession, handleWebhook,
+  cardProvider, paymentChecklist, paymentsReady, createCheckout, createMonerisCheckout, createMonerisDirectPurchase,
+  verifyMonerisReceipt, syncSession, handleWebhook,
   methodsFor, methodSwitches, cleanMethods, createManualOrder, markPaidByHand, cancelUnpaid,
 };

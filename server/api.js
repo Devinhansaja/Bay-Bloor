@@ -7,7 +7,7 @@ const { asArray, commitBatch, db, ready, getSettings, setSetting, hasPassword, c
 const { HttpError, need } = require("./http.js");
 const {
   cancelUnpaid, cardProvider, cleanMethods, methodSwitches, createCheckout, createManualOrder, createMonerisCheckout,
-  handleWebhook, markPaidByHand, methodsFor, paymentChecklist, paymentsReady, syncSession, verifyMonerisReceipt,
+  createMonerisDirectPurchase, handleWebhook, markPaidByHand, methodsFor, paymentChecklist, paymentsReady, syncSession, verifyMonerisReceipt,
 } = require("./payments.js");
 const { MAX_BYTES, savePhoto } = require("./photos.js");
 const { addCategory, allCategories, cleanCategory, deleteCategory, moveCategory, updateCategory } = require("./categories.js");
@@ -255,7 +255,9 @@ async function checkout(req) {
   const settings = await getSettings();
   need(paymentsReady(settings, req.https), "Online payment isn't available right now.", 503);
   const body = await readJson(req);
-  if (cardProvider() === "moneris") return reply(await createMonerisCheckout(body, settings));
+  const provider = cardProvider();
+  if (provider === "moneris_direct") return reply(await createMonerisDirectPurchase(body, settings));
+  if (provider === "moneris_checkout") return reply(await createMonerisCheckout(body, settings));
   // Customers come back to the same address they ordered from. sameOrigin has already checked it.
   return reply({ provider: "stripe", url: await createCheckout(body, settings, req.header("origin")) });
 }
