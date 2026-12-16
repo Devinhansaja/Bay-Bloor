@@ -105,12 +105,12 @@
 .co-method { border: 1px solid var(--line); border-radius: 12px; transition: border-color .2s, box-shadow .2s; }
 .co-method:hover, .co-method.on { border-color: var(--star); }
 .co-method.on { box-shadow: 0 0 0 1px var(--star) inset; }
-.co-method label { display: flex; align-items: center; gap: 13px; padding: 13px 14px; cursor: pointer; }
-.co-method input { accent-color: var(--star); width: 18px; height: 18px; flex: none; }
-.co-method b { display: block; font-size: 14px; }
-.co-method small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.45; }
+.co-method > label { display: flex; align-items: center; gap: 13px; padding: 13px 14px; cursor: pointer; }
+.co-method > label > input { accent-color: var(--star); width: 18px; height: 18px; flex: none; }
+.co-method > label b { display: block; font-size: 14px; }
+.co-method > label small { display: block; margin-top: 2px; color: var(--muted); line-height: 1.45; }
 .co-method-more { margin: 0 14px 14px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 9%, transparent); color: var(--muted); font-size: 13px; line-height: 1.6; animation: rise .3s both; }
-.co-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; margin: 0 14px 14px; padding: 12px 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 8%, transparent); }
+.co-card-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0 14px 14px; padding: 14px; border-radius: 10px; background: color-mix(in srgb, var(--star) 8%, transparent); }
 .co-privacy { margin-top: 18px; color: var(--muted); font-size: 12px; line-height: 1.6; }
 .co-agree { display: flex; gap: 10px; margin-top: 12px; align-items: flex-start; cursor: pointer; font-size: 13px; line-height: 1.5; }
 .co-agree input { flex: none; width: 17px; height: 17px; margin-top: 2px; accent-color: var(--star); }
