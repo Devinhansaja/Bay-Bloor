@@ -81,7 +81,11 @@ async function authSync(req) {
   let decoded;
   try {
     decoded = await verifyIdToken(idToken);
-  } catch {
+  } catch (err) {
+    console.error("verifyIdToken failed:", err?.code || err?.message);
+    if (err?.code === "auth/id-token-expired") {
+      throw new HttpError(401, "Sign-in token expired. Please check your computer's date/time and try again.");
+    }
     throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
   }
   const user = await syncUserRole(decoded, typeof name === "string" ? name : "");
@@ -121,7 +125,11 @@ async function signIn(req) {
   let decoded;
   try {
     decoded = await verifyIdToken(idToken);
-  } catch {
+  } catch (err) {
+    console.error("verifyIdToken failed:", err?.code || err?.message);
+    if (err?.code === "auth/id-token-expired") {
+      throw new HttpError(401, "Sign-in token expired. Please check your computer's date/time and try again.");
+    }
     throw new HttpError(401, "Invalid or expired sign-in token. Please try again.");
   }
   const user = await syncUserRole(decoded);
