@@ -8,12 +8,17 @@ import { Logo } from "./Header.jsx";
 import { YEAR } from "../year.js";
 
 const Info = ({ icon, title, text }) => <><Icon name={icon} /><div><strong>{title}</strong><small>{text}</small></div></>;
+const LOCATION_LINK = "https://www.google.com/maps/search/?api=1&query=First+Canadian+Place+100+King+Street+West+Toronto+ON+M5X+1C7+Canada";
 
 /** Address and email. Used in the features strip. */
 export function ContactItems() {
   return (
     <>
-      <li><Info icon="pin" title="Toronto, Canada" text="100 King Street" /></li>
+      <li>
+        <a href={LOCATION_LINK} target="_blank" rel="noopener noreferrer" aria-label="Open 100 King Street West, Toronto in Google Maps">
+          <Info icon="pin" title="Toronto, Canada" text="100 King Street West" />
+        </a>
+      </li>
       <li><a href={`mailto:${EMAIL}`}><Info icon="mail" title="Email Us" text="We're happy to help" /></a></li>
     </>
   );
@@ -91,7 +96,7 @@ export function Footer() {
       <p className="wordmark" aria-hidden="true">BAY &amp; BLOOR</p>
       <div className="footer-contact">
         <div className="wrap">
-          <p>Bay and Bloor Designers Inc. First Canadian Place, 5700-100 King Street, Toronto ON Canada. M5X 1C7</p>
+          <p><a href={LOCATION_LINK} target="_blank" rel="noopener noreferrer">Bay and Bloor Designers Inc. First Canadian Place, 5700-100 King Street West, Toronto ON Canada. M5X 1C7</a></p>
           <p><a href={`mailto:${EMAIL}`}>{EMAIL}</a></p>
         </div>
         <p className="copyright">Copyright © {YEAR} Bay &amp; Bloor Designers</p>
