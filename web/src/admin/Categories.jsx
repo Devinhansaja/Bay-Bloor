@@ -11,13 +11,16 @@ function countProducts(products, ids) {
   return products.filter((p) => p.tags.some((t) => ids.includes(t))).length;
 }
 
-function CategoryEditor({ category, mains, maxPhotoBytes, onClose, onSaved }) {
-  const hasSubs = Boolean(category && mains.some((m) => m.id === category.id && m.subs.length));
+function CategoryEditor({ category, defaultParent = "", mains, maxPhotoBytes, onClose, onSaved, onSelectCategory, onAddSub }) {
+  const currentMain = category ? mains.find((m) => m.id === category.id) : null;
+  const subs = currentMain?.subs || [];
+  const hasSubs = subs.length > 0;
   const parentOptions = mains.filter((m) => m.id !== category?.id);
-  const [values, setValues] = useState({ name: category?.name || "", parent: category?.parent ?? "", photo: category?.photo || "" });
+  const [values, setValues] = useState({ name: category?.name || "", parent: category?.parent ?? defaultParent, photo: category?.photo || "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const isSub = Boolean(values.parent);
+  const selectedParent = isSub ? mains.find((m) => m.id === values.parent) : null;
 
   function setKind(sub) {
     if (sub) {
@@ -95,7 +98,33 @@ function CategoryEditor({ category, mains, maxPhotoBytes, onClose, onSaved }) {
                 </button>
               ))}
             </div>
+            {selectedParent && (
+              <p className="hint">
+                {selectedParent.subs.length
+                  ? `Existing under ${selectedParent.name}: ${selectedParent.subs.map((s) => s.name).join(", ")}`
+                  : `No sub categories under ${selectedParent.name} yet.`}
+              </p>
+            )}
           </div>
+        )}
+        {category && !isSub && (
+          <fieldset className="cat-selector">
+            <legend>Sub Categories under {category.name} ({subs.length})</legend>
+            {subs.length > 0 ? (
+              <div className="cat-pick-pills">
+                {subs.map((s) => (
+                  <button key={s.id} type="button" className="cat-pill" onClick={() => onSelectCategory(s)}>
+                    {s.name}
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="hint">No sub categories under {category.name} yet.</p>
+            )}
+            <button type="button" className="btn light new-cat-btn" onClick={() => onAddSub(category.id)}>
+              + Add Sub Category under {category.name}
+            </button>
+          </fieldset>
         )}
         {hasSubs && <p className="hint">This category has sub categories, so it stays a main category.</p>}
         <fieldset>
@@ -185,8 +214,17 @@ export default function Categories({ data, refresh }) {
         {mains.length === 0 && <p className="empty">No categories yet. Add a main category first.</p>}
       </div>
       {editing && (
-        <CategoryEditor category={editing.category} mains={mains} maxPhotoBytes={data.maxPhotoBytes}
-          onClose={() => setEditing(null)} onSaved={done} />
+        <CategoryEditor
+          key={`${editing.category?.id || "new"}-${editing.defaultParent || ""}`}
+          category={editing.category}
+          defaultParent={editing.defaultParent || ""}
+          mains={mains}
+          maxPhotoBytes={data.maxPhotoBytes}
+          onClose={() => setEditing(null)}
+          onSaved={done}
+          onSelectCategory={(cat) => setEditing({ category: cat })}
+          onAddSub={(parentId) => setEditing({ category: null, defaultParent: parentId })}
+        />
       )}
     </>
   );
