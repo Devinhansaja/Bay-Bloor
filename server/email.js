@@ -5,6 +5,56 @@ const { asArray, db } = require("./db.js");
 const RESEND_URL = "https://api.resend.com/emails";
 const esc = (v) => String(v ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const cad = (cents) => `CAD $${(Number(cents || 0) / 100).toFixed(2)}`;
+const regionNames = typeof Intl !== "undefined" && Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
+const countryName = (code) => {
+  const c = String(code || "").trim().toUpperCase();
+  if (!c) return "";
+  try { return regionNames?.of(c) || c; } catch { return c; }
+};
+
+function formatOrderDate(ts) {
+  try {
+    return new Date(ts || Date.now()).toLocaleString("en-CA", {
+      timeZone: "America/Toronto",
+      year: "numeric", month: "short", day: "numeric",
+      hour: "2-digit", minute: "2-digit",
+    }) + " (Toronto)";
+  } catch {
+    return new Date(ts || Date.now()).toISOString();
+  }
+}
+
+function paymentStatusBlock(order) {
+  const isPaid = order.payment === "paid";
+  const badgeBg = isPaid ? "#173d25" : "#4a1c1c";
+  const badgeColor = isPaid ? "#6ee7a0" : "#ff9aa3";
+  const badgeLabel = isPaid ? "PAID ✓" : String(order.payment || "UNPAID").toUpperCase();
+  const methodLabel = order.method === "card" ? "Credit / Debit Card (Moneris)" : String(order.method || "Online Payment");
+  return `
+    <div style="background:#14110d;border:1px solid #2c261c;border-radius:12px;padding:14px 16px;margin-bottom:16px;">
+      <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+        <tr>
+          <td style="padding:4px 0;color:#b8ad99;font-size:13px;">Payment Status</td>
+          <td style="padding:4px 0;text-align:right;">
+            <span style="display:inline-block;padding:3px 10px;border-radius:999px;background:${badgeBg};color:${badgeColor};font-size:12px;font-weight:700;letter-spacing:0.5px;">${esc(badgeLabel)}</span>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:4px 0;color:#b8ad99;font-size:13px;">Order Number</td>
+          <td style="padding:4px 0;color:#f5efe4;font-size:13px;font-weight:600;text-align:right;">#${esc(order.id)}</td>
+        </tr>
+        <tr>
+          <td style="padding:4px 0;color:#b8ad99;font-size:13px;">Payment Method</td>
+          <td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${esc(methodLabel)}</td>
+        </tr>
+        ${order.payment_intent ? `<tr><td style="padding:4px 0;color:#b8ad99;font-size:13px;">Transaction Ref</td><td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${esc(order.payment_intent)}</td></tr>` : ""}
+        <tr>
+          <td style="padding:4px 0;color:#b8ad99;font-size:13px;">Order Date</td>
+          <td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${esc(formatOrderDate(order.paid_at || order.created_at))}</td>
+        </tr>
+      </table>
+    </div>`;
+}
 
 function formatAddress(addr) {
   if (!addr || typeof addr !== "object") return "—";
@@ -12,7 +62,7 @@ function formatAddress(addr) {
     addr.line1,
     addr.line2,
     [addr.city, addr.state, addr.postal_code].filter(Boolean).join(", "),
-    addr.country,
+    countryName(addr.country),
   ].filter(Boolean);
   return parts.length ? parts.map(esc).join("<br/>") : "—";
 }
@@ -75,7 +125,6 @@ function wrapEmail(title, subtitle, bodyHtml) {
 }
 
 function customerHtml(order) {
-  const ref = order.payment_intent ? `<div style="color:#b8ad99;font-size:12px;margin-top:4px;">Payment Ref: ${esc(order.payment_intent)}</div>` : "";
   return wrapEmail(
     "Thank you for your order!",
     `Order #${esc(order.id)} has been confirmed and paid.`,
@@ -83,9 +132,9 @@ function customerHtml(order) {
       <p style="margin:0 0 16px;font-size:14px;line-height:1.6;color:#e6dfd2;">
         Hi ${esc(order.name || "there")}, we've received your payment and are preparing your order.
       </p>
+      ${paymentStatusBlock(order)}
       <div style="background:#14110d;border:1px solid #2c261c;border-radius:12px;padding:16px;">
         <div style="color:#e5c158;font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:600;">Order Summary</div>
-        ${ref}
         ${itemsTable(order.items)}
         ${totalsBlock(order)}
       </div>
@@ -105,11 +154,13 @@ function customerHtml(order) {
 }
 
 function ownerHtml(order) {
-  const notes = order.notes ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c261c;color:#f5efe4;font-size:13px;"><strong>Customer Notes:</strong> ${esc(order.notes)}</div>` : "";
+  const noteText = order.note || order.notes || "";
+  const notes = noteText ? `<div style="margin-top:10px;padding-top:10px;border-top:1px solid #2c261c;color:#f5efe4;font-size:13px;"><strong>Customer Notes:</strong> ${esc(noteText)}</div>` : "";
   return wrapEmail(
     `New Paid Order — ${cad(order.total ?? order.subtotal)}`,
     `Order #${esc(order.id)} received from ${esc(order.name || order.email || "Customer")}`,
     `
+      ${paymentStatusBlock(order)}
       <div style="background:#14110d;border:1px solid #2c261c;border-radius:12px;padding:16px;margin-bottom:16px;">
         <div style="color:#e5c158;font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:600;margin-bottom:8px;">Customer &amp; Shipping Details</div>
         <div style="color:#e6dfd2;font-size:14px;line-height:1.6;">
@@ -122,7 +173,6 @@ function ownerHtml(order) {
       </div>
       <div style="background:#14110d;border:1px solid #2c261c;border-radius:12px;padding:16px;">
         <div style="color:#e5c158;font-size:12px;letter-spacing:1px;text-transform:uppercase;font-weight:600;">Items Ordered</div>
-        ${order.payment_intent ? `<div style="color:#b8ad99;font-size:12px;margin-top:4px;">Payment Ref: ${esc(order.payment_intent)}</div>` : ""}
         ${itemsTable(order.items)}
         ${totalsBlock(order)}
       </div>

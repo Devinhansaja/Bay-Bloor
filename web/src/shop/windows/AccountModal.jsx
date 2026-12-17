@@ -8,6 +8,7 @@ import Dialog from "../../shared/Dialog.jsx";
 import { auth } from "../../shared/firebase.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
+import { COUNTRIES, PROVINCES } from "./checkout-parts.jsx";
 
 const googleProvider = new GoogleAuthProvider();
 
@@ -357,6 +358,15 @@ export default function AccountModal({ open, onClose, onUserChange }) {
               <input type="tel" autoComplete="tel" maxLength="40" placeholder="+1 (416) 555-0199"
                 value={shipping.phone} onChange={(e) => setShipping({ ...shipping, phone: e.target.value })} />
             </label>
+            <label>Country / Region
+              <select value={shipping.country || "CA"}
+                onChange={(e) => {
+                  const next = e.target.value;
+                  setShipping({ ...shipping, country: next, state: next === "CA" ? (PROVINCES.some(([c]) => c === shipping.state) ? shipping.state : "ON") : "" });
+                }}>
+                {COUNTRIES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+              </select>
+            </label>
             <label>Street address
               <input type="text" autoComplete="street-address" maxLength="200" placeholder="House number and street name"
                 value={shipping.line1} onChange={(e) => setShipping({ ...shipping, line1: e.target.value })} />
@@ -370,21 +380,23 @@ export default function AccountModal({ open, onClose, onUserChange }) {
                 <input type="text" autoComplete="address-level2" maxLength="120"
                   value={shipping.city} onChange={(e) => setShipping({ ...shipping, city: e.target.value })} />
               </label>
-              <label>Province / State
-                <input type="text" autoComplete="address-level1" maxLength="60" placeholder="ON"
-                  value={shipping.state} onChange={(e) => setShipping({ ...shipping, state: e.target.value })} />
-              </label>
+              {(shipping.country || "CA") === "CA" ? (
+                <label>Province
+                  <select value={shipping.state || "ON"} onChange={(e) => setShipping({ ...shipping, state: e.target.value })}>
+                    {PROVINCES.map(([code, label]) => <option key={code} value={code}>{label}</option>)}
+                  </select>
+                </label>
+              ) : (
+                <label>State / Region
+                  <input type="text" autoComplete="address-level1" maxLength="60" placeholder="State or region"
+                    value={shipping.state} onChange={(e) => setShipping({ ...shipping, state: e.target.value })} />
+                </label>
+              )}
             </div>
-            <div className="account-two">
-              <label>Postal / ZIP code
-                <input type="text" autoComplete="postal-code" maxLength="30" placeholder="M5X 1C7"
-                  value={shipping.postal_code} onChange={(e) => setShipping({ ...shipping, postal_code: e.target.value })} />
-              </label>
-              <label>Country code
-                <input type="text" maxLength="2" placeholder="CA"
-                  value={shipping.country} onChange={(e) => setShipping({ ...shipping, country: e.target.value.toUpperCase() })} />
-              </label>
-            </div>
+            <label>{(shipping.country || "CA") === "CA" ? "Postal code" : "Postal / ZIP code"}
+              <input type="text" autoComplete="postal-code" maxLength="30" placeholder={(shipping.country || "CA") === "CA" ? "M5X 1C7" : "Postal / ZIP code"}
+                value={shipping.postal_code} onChange={(e) => setShipping({ ...shipping, postal_code: e.target.value })} />
+            </label>
             {error && <p className="account-error" role="alert">{error}</p>}
             <button className="btn account-primary-cta" disabled={busy}>
               <span>{busy ? "Saving…" : "Save Changes"}</span>

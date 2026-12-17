@@ -9,7 +9,7 @@ export const METHODS = [
   ["card", "Credit or Debit Card", "Visa, Mastercard, American Express and more.",
     "After you place the order you'll complete payment securely by card. Your card details are never stored on our website."],
 ];
-const PROVINCES = [
+export const PROVINCES = [
   ["AB", "Alberta"], ["BC", "British Columbia"], ["MB", "Manitoba"], ["NB", "New Brunswick"], ["NL", "Newfoundland and Labrador"],
   ["NS", "Nova Scotia"], ["NT", "Northwest Territories"], ["NU", "Nunavut"], ["ON", "Ontario"], ["PE", "Prince Edward Island"],
   ["QC", "Quebec"], ["SK", "Saskatchewan"], ["YT", "Yukon"],
@@ -25,7 +25,7 @@ const COUNTRY_CODES = [
   "ZM","ZW",
 ];
 const regionNames = typeof Intl !== "undefined" && Intl.DisplayNames ? new Intl.DisplayNames(["en"], { type: "region" }) : null;
-const COUNTRIES = [
+export const COUNTRIES = [
   ["CA", "Canada"],
   ...COUNTRY_CODES.filter((c) => c !== "CA")
     .map((code) => [code, regionNames?.of(code) || code])
