@@ -223,6 +223,86 @@ function NewCategory({ categories, refresh, onAdded }) {
 }
 
 /** `product` is null when adding a new one. */
+function CategoryPicker({ categories, tags, setTags, refresh }) {
+  const mains = categories.filter((c) => !c.parent).map((m) => ({
+    ...m,
+    subs: categories.filter((c) => c.parent === m.id),
+  }));
+  // Detect which main category is currently selected from existing product tags
+  const initialMain = mains.find((m) => tags.includes(m.id) || m.subs.some((s) => tags.includes(s.id)))?.id || "";
+  const [selectedMain, setSelectedMain] = useState(initialMain);
+  const activeMain = mains.find((m) => m.id === selectedMain) || null;
+  const featured = tags.includes("featured");
+
+  function chooseMain(mainId) {
+    setSelectedMain(mainId);
+    // Keep "featured" and switch product category to this main category (preserving any of its subs if already chosen)
+    const target = mains.find((m) => m.id === mainId);
+    const keepSubs = target ? target.subs.map((s) => s.id).filter((id) => tags.includes(id)) : [];
+    const next = [...(featured ? ["featured"] : []), ...(keepSubs.length ? keepSubs : [mainId])];
+    setTags(next);
+  }
+
+  function toggleSub(subId) {
+    if (!activeMain) return;
+    const subIds = activeMain.subs.map((s) => s.id);
+    const currentSubs = tags.filter((t) => subIds.includes(t));
+    const nextSubs = currentSubs.includes(subId) ? currentSubs.filter((t) => t !== subId) : [...currentSubs, subId];
+    // If at least one sub is selected, store those subs; if all subs unticked, keep the main category selected
+    const next = [...(featured ? ["featured"] : []), ...(nextSubs.length ? nextSubs : [activeMain.id])];
+    setTags(next);
+  }
+
+  function toggleFeatured() {
+    setTags(featured ? tags.filter((t) => t !== "featured") : ["featured", ...tags]);
+  }
+
+  return (
+    <fieldset className="cat-selector">
+      <legend><span className="field-head">Categories <Req /></span></legend>
+      <div className="field-group">
+        <span className="field-label">1. Select Main Category</span>
+        <div className="cat-pick-pills">
+          {mains.map((m) => (
+            <button key={m.id} type="button" className={cx("cat-pill", selectedMain === m.id && "on")}
+              onClick={() => chooseMain(m.id)}>
+              {m.name}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {activeMain && activeMain.subs.length > 0 && (
+        <div className="field-group">
+          <span className="field-label">2. Select {activeMain.name} Category</span>
+          <div className="cat-pick-pills">
+            {activeMain.subs.map((s) => (
+              <button key={s.id} type="button" className={cx("cat-pill", tags.includes(s.id) && "on")}
+                onClick={() => toggleSub(s.id)}>
+                {s.name}
+              </button>
+            ))}
+          </div>
+          <p className="hint">Pick one or more sub-categories under {activeMain.name} (leave unticked to place under general {activeMain.name}).</p>
+        </div>
+      )}
+
+      <label className="check featured-check">
+        <input type="checkbox" checked={featured} onChange={toggleFeatured} />
+        Featured (shown first in the shop)
+      </label>
+
+      <NewCategory categories={categories} refresh={refresh}
+        onAdded={(id) => {
+          const added = categories.find((c) => c.id === id);
+          if (added?.parent) setSelectedMain(added.parent);
+          else if (!selectedMain) setSelectedMain(id);
+          setTags(tags.includes(id) ? tags : [...tags, id]);
+        }} />
+    </fieldset>
+  );
+}
+
 export default function ProductEditor({ product, categories, maxPhotos, maxPhotoBytes, onClose, onSaved, refresh }) {
   const [values, setValues] = useState(() => startValues(product));
   const [sizes, setSizes] = useState(product?.sizes || []);
@@ -344,30 +424,8 @@ export default function ProductEditor({ product, categories, maxPhotos, maxPhoto
           <textarea {...field("desc")} rows="3" maxLength="1000" />
         </label>
         <Colours colours={colours} setColours={setColours} text={colourText} setText={setColourText} />
-        <fieldset>
-          <legend><span className="field-head">Categories <Req /></span></legend>
-          <label className="check featured-check">
-            <input type="checkbox" checked={values.tags.includes("featured")} onChange={() => toggleTag("featured")} />
-            Featured (shown first in the shop)
-          </label>
-          <div className="cat-picks">
-            {categories.filter((c) => !c.parent).map((main) => (
-              <div key={main.id} className="cat-pick">
-                <label className="check main-check">
-                  <input type="checkbox" checked={values.tags.includes(main.id)} onChange={() => toggleTag(main.id)} />{main.name}
-                </label>
-                {categories.filter((c) => c.parent === main.id).map((sub) => (
-                  <label key={sub.id} className="check">
-                    <input type="checkbox" checked={values.tags.includes(sub.id)} onChange={() => toggleTag(sub.id)} />{sub.name}
-                  </label>
-                ))}
-              </div>
-            ))}
-          </div>
-          <p className="hint">Tick the sub category, such as Women › Business Wear. Tick only the main category if no sub category fits.</p>
-          <NewCategory categories={categories} refresh={refresh}
-            onAdded={(id) => setValues((v) => ({ ...v, tags: v.tags.includes(id) ? v.tags : [...v.tags, id] }))} />
-        </fieldset>
+        <CategoryPicker categories={categories} tags={values.tags}
+          setTags={(tags) => setValues((v) => ({ ...v, tags }))} refresh={refresh} />
         <Photos photos={photos} setPhotos={setPhotos} max={maxPhotos} uploading={uploading} onUpload={onUpload} />
         <div className="two">
           <label className="check"><input {...checkbox("inStock")} /> In stock</label>

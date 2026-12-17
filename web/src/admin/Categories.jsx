@@ -84,11 +84,18 @@ function CategoryEditor({ category, mains, maxPhotoBytes, onClose, onSaved }) {
           </div>
         </div>
         {isSub && (
-          <label>Under main category
-            <select value={values.parent} required onChange={(e) => setValues({ ...values, parent: e.target.value })}>
-              {parentOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-            </select>
-          </label>
+          <div className="field-group">
+            <span className="field-label">Select Main Category</span>
+            <div className="cat-pick-pills" role="radiogroup" aria-label="Select main category">
+              {parentOptions.map((m) => (
+                <button key={m.id} type="button" role="radio" aria-checked={values.parent === m.id}
+                  className={cx("cat-pill", values.parent === m.id && "on")}
+                  onClick={() => setValues({ ...values, parent: m.id })}>
+                  {m.name}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {hasSubs && <p className="hint">This category has sub categories, so it stays a main category.</p>}
         <fieldset>

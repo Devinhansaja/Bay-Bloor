@@ -155,6 +155,8 @@ legend { padding-inline: 6px; font-weight: 500; }
 .cat-type-toggle button { padding: 9px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); transition: background .2s, color .2s; }
 .cat-type-toggle button.on { background: var(--gold); color: #19140a; font-weight: 600; }
 .cat-type-toggle button:disabled { opacity: .45; cursor: not-allowed; }
+.cat-pick-pills { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat-selector { display: grid; gap: 14px; }
 .item-picker-bar { display: grid; grid-template-columns: 1fr minmax(160px, 210px); gap: 8px; margin-bottom: 10px; }
 @media (max-width: 600px) { .item-picker-bar { grid-template-columns: 1fr; } }
 
