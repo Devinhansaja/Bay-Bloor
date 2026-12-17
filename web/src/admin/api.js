@@ -1,3 +1,5 @@
+import { notifyCatalogUpdated } from "../shared/catalogSync.js";
+
 let signedOut = () => {};
 /** Called when the server says the admin is no longer signed in. */
 export function onSignedOut(action) {
@@ -14,5 +16,6 @@ export async function api(method, route, body) {
   const result = await r.json().catch(() => ({}));
   if (r.status === 401 && route !== "/login") signedOut();
   if (!r.ok) throw new Error(result.error || "Something went wrong.");
+  if (method !== "GET" && /^\/(products|categories)(\/|$)/.test(route)) notifyCatalogUpdated();
   return result;
 }
