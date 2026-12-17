@@ -27,10 +27,21 @@ function dates(p) {
 const blank = { kind: "offer", title: "", details: "", starts: "", ends: "", photo: "", link: "", button: "", visible: true, products: [] };
 
 /** Tick the items the offer is for. They show with the offer in the shop. */
-function ItemPicker({ products, chosen, setChosen }) {
+function ItemPicker({ products, categories, chosen, setChosen }) {
   const [search, setSearch] = useState("");
+  const [catFilter, setCatFilter] = useState("all");
   const term = search.trim().toLowerCase();
-  const list = products.filter((p) => !term || p.name.toLowerCase().includes(term) || p.tagNo.toLowerCase().includes(term));
+  const mains = categories.filter((c) => !c.parent);
+  const subIdsOf = (mainId) => categories.filter((c) => c.parent === mainId).map((c) => c.id);
+  const matchesCat = (p) => {
+    if (catFilter === "all") return true;
+    if (catFilter === "featured") return p.tags.includes("featured");
+    const ids = [catFilter, ...subIdsOf(catFilter)];
+    return p.tags.some((t) => ids.includes(t));
+  };
+  const list = products.filter((p) =>
+    matchesCat(p) && (!term || p.name.toLowerCase().includes(term) || p.tagNo.toLowerCase().includes(term)),
+  );
   const toggle = (id) => setChosen(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
   return (
     <fieldset>
@@ -45,8 +56,20 @@ function ItemPicker({ products, chosen, setChosen }) {
           })}
         </div>
       )}
-      <input type="search" placeholder="Search items by name or tag number" aria-label="Search items" value={search}
-        onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+      <div className="item-picker-bar">
+        <input type="search" placeholder="Search items by name or tag number" aria-label="Search items" value={search}
+          onChange={(e) => setSearch(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") e.preventDefault(); }} />
+        <select aria-label="Filter items by category" value={catFilter} onChange={(e) => setCatFilter(e.target.value)}>
+          <option value="all">All categories</option>
+          <option value="featured">Featured</option>
+          {mains.map((m) => [
+            <option key={m.id} value={m.id}>{m.name}</option>,
+            ...categories.filter((c) => c.parent === m.id).map((s) => (
+              <option key={s.id} value={s.id}>{m.name} › {s.name}</option>
+            )),
+          ])}
+        </select>
+      </div>
       <div className="item-picks">
         {list.map((p) => (
           <label key={p.id} className={cx("item-pick", chosen.includes(p.id) && "on")}>
@@ -137,7 +160,7 @@ function PromoEditor({ promo, data, onClose, onSaved }) {
         </div>
         <p className="hint">The shop shows it from the first day to the end of the last day, Toronto time. Leave a date empty for no limit.</p>
 
-        <ItemPicker products={data.products} chosen={values.products} setChosen={(products) => setValues((v) => ({ ...v, products }))} />
+        <ItemPicker products={data.products} categories={data.categories} chosen={values.products} setChosen={(products) => setValues((v) => ({ ...v, products }))} />
 
         <fieldset>
           <legend>Button</legend>

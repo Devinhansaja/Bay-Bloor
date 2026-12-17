@@ -138,6 +138,25 @@ legend { padding-inline: 6px; font-weight: 500; }
 .add-row .btn { flex: none; }
 .upload.off { opacity: .5; pointer-events: none; }
 .item small { display: block; color: var(--muted); }
+.item small.item-cats { font-size: 11px; color: var(--gold); margin-bottom: 4px; }
+
+/* Category filter pills in Admin Products & Category Type toggle */
+.cat-filter-bar { display: grid; gap: 8px; margin: -6px 0 18px; }
+.cat-filter-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat-filter-row.sub { padding-left: 10px; border-left: 2px solid var(--gold); }
+.cat-pill { display: inline-flex; align-items: center; gap: 7px; padding: 7px 14px; border-radius: 999px; font-size: 13px; font-weight: 500; background: var(--card); color: var(--ink); border: 1px solid var(--line); transition: background .2s, border-color .2s, color .2s, transform .15s; }
+.cat-pill:hover { border-color: var(--gold); transform: translateY(-1px); }
+.cat-pill span { font-size: 11px; padding: 1px 7px; border-radius: 999px; background: var(--pill); color: var(--muted); }
+.cat-pill.on { background: var(--gold); color: #19140a; border-color: var(--gold); font-weight: 600; }
+.cat-pill.on span { background: rgb(0 0 0 / .16); color: #19140a; }
+.field-group { display: grid; gap: 6px; }
+.field-label { font-weight: 500; }
+.cat-type-toggle { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 10px; background: var(--pill); border: 1px solid var(--line); }
+.cat-type-toggle button { padding: 9px 12px; border-radius: 7px; font-size: 13px; font-weight: 500; color: var(--muted); transition: background .2s, color .2s; }
+.cat-type-toggle button.on { background: var(--gold); color: #19140a; font-weight: 600; }
+.cat-type-toggle button:disabled { opacity: .45; cursor: not-allowed; }
+.item-picker-bar { display: grid; grid-template-columns: 1fr minmax(160px, 210px); gap: 8px; margin-bottom: 10px; }
+@media (max-width: 600px) { .item-picker-bar { grid-template-columns: 1fr; } }
 
 /* Offers & Events */
 .promo-hint { max-width: 640px; margin: -10px 0 18px; }

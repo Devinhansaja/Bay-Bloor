@@ -13,9 +13,20 @@ function countProducts(products, ids) {
 
 function CategoryEditor({ category, mains, maxPhotoBytes, onClose, onSaved }) {
   const hasSubs = Boolean(category && mains.some((m) => m.id === category.id && m.subs.length));
+  const parentOptions = mains.filter((m) => m.id !== category?.id);
   const [values, setValues] = useState({ name: category?.name || "", parent: category?.parent ?? "", photo: category?.photo || "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const isSub = Boolean(values.parent);
+
+  function setKind(sub) {
+    if (sub) {
+      if (!parentOptions.length) return;
+      setValues((v) => ({ ...v, parent: v.parent || parentOptions[0].id }));
+    } else {
+      setValues((v) => ({ ...v, parent: "" }));
+    }
+  }
 
   async function onUpload(e) {
     const [file] = e.target.files;
@@ -63,12 +74,22 @@ function CategoryEditor({ category, mains, maxPhotoBytes, onClose, onSaved }) {
           <button type="button" className="x" aria-label="Close" onClick={onClose}>✕</button>
         </header>
         <label>Name <input value={values.name} onChange={(e) => setValues({ ...values, name: e.target.value })} required maxLength="40" placeholder="Evening Wear" /></label>
-        <label>Type
-          <select value={values.parent} disabled={hasSubs} onChange={(e) => setValues({ ...values, parent: e.target.value })}>
-            <option value="">Main category</option>
-            {mains.filter((m) => m.id !== category?.id).map((m) => <option key={m.id} value={m.id}>Sub category of {m.name}</option>)}
-          </select>
-        </label>
+        <div className="field-group">
+          <span className="field-label">Category Type</span>
+          <div className="cat-type-toggle" role="tablist">
+            <button type="button" role="tab" aria-selected={!isSub} className={cx(!isSub && "on")}
+              onClick={() => setKind(false)}>Main Category</button>
+            <button type="button" role="tab" aria-selected={isSub} className={cx(isSub && "on")}
+              disabled={hasSubs || !parentOptions.length} onClick={() => setKind(true)}>Sub Category</button>
+          </div>
+        </div>
+        {isSub && (
+          <label>Under main category
+            <select value={values.parent} required onChange={(e) => setValues({ ...values, parent: e.target.value })}>
+              {parentOptions.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+            </select>
+          </label>
+        )}
         {hasSubs && <p className="hint">This category has sub categories, so it stays a main category.</p>}
         <fieldset>
           <legend>Photo (optional)</legend>
