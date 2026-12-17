@@ -57,10 +57,37 @@ function userInitials(user) {
   return src.slice(0, 2).toUpperCase();
 }
 
+function AccountIcons({ name }) {
+  const props = { width: 18, height: 18, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8, strokeLinecap: "round", strokeLinejoin: "round", "aria-hidden": "true" };
+  switch (name) {
+    case "shield":
+      return <svg {...props} width={14} height={14}><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z" /><path d="m9 12 2 2 4-4" /></svg>;
+    case "dashboard":
+      return <svg {...props}><rect x="3" y="3" width="7" height="9" rx="1.5" /><rect x="14" y="3" width="7" height="5" rx="1.5" /><rect x="14" y="12" width="7" height="9" rx="1.5" /><rect x="3" y="16" width="7" height="5" rx="1.5" /></svg>;
+    case "edit":
+      return <svg {...props}><path d="M12 20h9" /><path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" /></svg>;
+    case "lock":
+      return <svg {...props}><rect x="4" y="11" width="16" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" /></svg>;
+    case "logout":
+      return <svg {...props}><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" /><polyline points="16 17 21 12 16 7" /><line x1="21" y1="12" x2="9" y2="12" /></svg>;
+    case "arrow":
+      return <svg {...props} width={16} height={16}><path d="M5 12h14" /><path d="m13 6 6 6-6 6" /></svg>;
+    case "chevron":
+      return <svg {...props} width={16} height={16}><path d="m9 18 6-6-6-6" /></svg>;
+    case "copy":
+      return <svg {...props} width={13} height={13}><rect x="9" y="9" width="11" height="11" rx="2" /><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" /></svg>;
+    case "check":
+      return <svg {...props} width={13} height={13}><polyline points="20 6 9 17 4 12" /></svg>;
+    default:
+      return null;
+  }
+}
+
 export default function AccountModal({ open, onClose, onUserChange }) {
   const redirecting = useRef(false);
   const [user, setUser] = useState(null); // { uid, email, name, photoURL, role }
   const [avatarFailed, setAvatarFailed] = useState(false);
+  const [copiedEmail, setCopiedEmail] = useState(false);
   const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
   const [mode, setMode] = useState("login"); // login | signup | forgot | change-pw-guest | edit-profile | change-pw
   const [name, setName] = useState("");
@@ -254,29 +281,52 @@ export default function AccountModal({ open, onClose, onUserChange }) {
     setBusy(false);
   }
 
+  async function copyEmail() {
+    if (!user?.email) return;
+    try {
+      await navigator.clipboard.writeText(user.email);
+      setCopiedEmail(true);
+      toast("Email copied");
+      setTimeout(() => setCopiedEmail(false), 1800);
+    } catch { /* ignore clipboard failure */ }
+  }
+
   return (
     <Dialog open={open} onClose={onClose} className="modal account-modal" id="accountModal" aria-labelledby="accountTitle">
-      <button className="icon-btn modal-close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
-      {user?.photoURL && !avatarFailed
-        ? <img className="account-avatar" src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
-        : user
-          ? <div className="account-avatar account-avatar-fallback" aria-hidden="true">{userInitials(user)}</div>
-          : <img className="account-logo" src="/images/logo.png" alt="" />}
+      <div className="account-glow" aria-hidden="true" />
+      <button className="icon-btn modal-close account-close" aria-label="Close" onClick={onClose}><Icon name="close" /></button>
+
+      <div className="account-hero">
+        {user ? (
+          <div className="account-avatar-wrap">
+            {user.photoURL && !avatarFailed
+              ? <img className="account-avatar" src={user.photoURL} alt="" referrerPolicy="no-referrer" onError={() => setAvatarFailed(true)} />
+              : <div className="account-avatar account-avatar-fallback" aria-hidden="true">{userInitials(user)}</div>}
+            <span className="account-status-dot" title="Signed in" aria-hidden="true" />
+          </div>
+        ) : (
+          <img className="account-logo" src="/images/logo.png" alt="" />
+        )}
+      </div>
 
       {user ? (
         mode === "edit-profile" ? (
-          <form className="account-form" onSubmit={onSubmit}>
+          <form className="account-form account-view" key="edit-profile" onSubmit={onSubmit}>
             <h2 id="accountTitle">Edit Profile</h2>
+            <p className="account-hint">Update how your name appears on your account.</p>
             <label>Full name
               <input type="text" autoComplete="name" required maxLength="120"
                 value={name} onChange={(e) => setName(e.target.value)} />
             </label>
             {error && <p className="account-error" role="alert">{error}</p>}
-            <button className="btn" disabled={busy}>Save Changes</button>
-            <button type="button" className="account-link" disabled={busy} onClick={() => resetMessages("login")}>Back to Account</button>
+            <button className="btn account-primary-cta" disabled={busy}>
+              <span>{busy ? "Saving…" : "Save Changes"}</span>
+              <AccountIcons name="arrow" />
+            </button>
+            <button type="button" className="account-back-btn" disabled={busy} onClick={() => resetMessages("login")}>← Back to Account</button>
           </form>
         ) : mode === "change-pw" ? (
-          <form className="account-form" onSubmit={onSubmit}>
+          <form className="account-form account-view" key="change-pw" onSubmit={onSubmit}>
             <h2 id="accountTitle">Change Password</h2>
             <label>Current password
               <input type="password" autoComplete="current-password" required maxLength="200"
@@ -291,24 +341,58 @@ export default function AccountModal({ open, onClose, onUserChange }) {
                 value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
             </label>
             {error && <p className="account-error" role="alert">{error}</p>}
-            <button className="btn" disabled={busy}>Update Password</button>
-            <button type="button" className="account-link" disabled={busy} onClick={() => resetMessages("login")}>Back to Account</button>
+            <button className="btn account-primary-cta" disabled={busy}>
+              <span>{busy ? "Updating…" : "Update Password"}</span>
+              <AccountIcons name="arrow" />
+            </button>
+            <button type="button" className="account-back-btn" disabled={busy} onClick={() => resetMessages("login")}>← Back to Account</button>
           </form>
         ) : (
-          <div className="account-profile">
+          <div className="account-profile account-view" key="profile">
             <h2 id="accountTitle">{user.name || "Your Account"}</h2>
-            <p className="account-email">{user.email}</p>
-            <span className={`account-role ${user.role}`}>{user.role === "admin" ? "Administrator" : "Customer"}</span>
+            <button type="button" className="account-email-chip" onClick={copyEmail} title="Click to copy email">
+              <span>{user.email}</span>
+              <AccountIcons name={copiedEmail ? "check" : "copy"} />
+            </button>
+            <span className={`account-role ${user.role}`}>
+              {user.role === "admin" && <AccountIcons name="shield" />}
+              {user.role === "admin" ? "Administrator" : "Customer"}
+            </span>
             {error && <p className="account-error" role="alert">{error}</p>}
             <div className="account-actions">
               {user.role === "admin" && (
-                <button className="btn" disabled={busy} onClick={openAdminPanel}>Open Admin Panel</button>
+                <button type="button" className="account-primary-cta" disabled={busy} onClick={openAdminPanel}>
+                  <span className="cta-left">
+                    <AccountIcons name="dashboard" />
+                    <span>{busy ? "Opening…" : "Open Admin Panel"}</span>
+                  </span>
+                  <span className="cta-arrow"><AccountIcons name="arrow" /></span>
+                </button>
               )}
-              <a className="btn btn-outline" href="/profile">Edit Profile</a>
-              {hasPasswordProvider && (
-                <button type="button" className="btn btn-outline" disabled={busy} onClick={() => resetMessages("change-pw")}>Change Password</button>
-              )}
-              <button type="button" className="account-link" disabled={busy} onClick={handleSignOut}>Sign Out</button>
+              <div className="account-menu">
+                <button type="button" className="account-tile" disabled={busy} onClick={openEditProfile}>
+                  <span className="account-tile-icon"><AccountIcons name="edit" /></span>
+                  <span className="account-tile-text">
+                    <strong>Edit Profile</strong>
+                    <small>Update your display name</small>
+                  </span>
+                  <span className="account-tile-chev"><AccountIcons name="chevron" /></span>
+                </button>
+                {hasPasswordProvider && (
+                  <button type="button" className="account-tile" disabled={busy} onClick={() => resetMessages("change-pw")}>
+                    <span className="account-tile-icon"><AccountIcons name="lock" /></span>
+                    <span className="account-tile-text">
+                      <strong>Change Password</strong>
+                      <small>Update your account security</small>
+                    </span>
+                    <span className="account-tile-chev"><AccountIcons name="chevron" /></span>
+                  </button>
+                )}
+              </div>
+              <button type="button" className="account-signout" disabled={busy} onClick={handleSignOut}>
+                <AccountIcons name="logout" />
+                <span>Sign Out</span>
+              </button>
             </div>
           </div>
         )
