@@ -5,6 +5,7 @@ const {
   STRIPE_API, STRIPE_HOOK, STRIPE_KEY,
 } = require("./config.js");
 const { asArray, db } = require("./db.js");
+const { notifyOrderPaid } = require("./email.js");
 const { HttpError, need } = require("./http.js");
 const { MAX_PER_ORDER } = require("./products.js");
 
@@ -303,6 +304,7 @@ async function recordPayment(order, s) {
     });
     for (const u of updates) tx.update(u.ref, { qty: u.qty });
   });
+  await notifyOrderPaid(order.id).catch((e) => console.error("Order email error:", e.message));
 }
 
 /* ---------- Other ways to pay: the shop saves the order, and the admin marks it as paid by hand ---------- */
@@ -407,6 +409,7 @@ async function markPaidByHand(id) {
     tx.update(orderRef, { payment: "paid", paid_at: Date.now(), stock_short: Boolean(order.stock_short) || stockShort });
     for (const u of updates) tx.update(u.ref, { qty: u.qty });
   });
+  await notifyOrderPaid(id).catch((e) => console.error("Order email error:", e.message));
 }
 
 /** The customer won't pay an order paid outside the shop. Nothing was taken out of stock for it. */
@@ -566,6 +569,7 @@ async function verifyMonerisReceipt(ticket) {
       });
       for (const u of updates) tx.update(u.ref, { qty: u.qty });
     });
+    await notifyOrderPaid(existing.id).catch((e) => console.error("Order email error:", e.message));
   } else {
     await db.runTransaction(async (tx) => {
       const snap = await tx.get(doc.ref);
@@ -657,6 +661,7 @@ async function createMonerisDirectPurchase(body, settings) {
     });
     for (const u of updates) tx.update(u.ref, { qty: u.qty });
   });
+  await notifyOrderPaid(id).catch((e) => console.error("Order email error:", e.message));
 
   return { provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, tax, total };
 }
