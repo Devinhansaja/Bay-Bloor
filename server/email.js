@@ -94,7 +94,7 @@ function totalsBlock(order) {
   return `
     <table width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin-top:8px;">
       <tr><td style="padding:4px 0;color:#b8ad99;font-size:13px;">Subtotal</td><td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${cad(subtotal)}</td></tr>
-      <tr><td style="padding:4px 0;color:#b8ad99;font-size:13px;">Delivery</td><td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${shipping === 0 ? "Free" : cad(shipping)}</td></tr>
+      <tr><td style="padding:4px 0;color:#b8ad99;font-size:13px;">Shipping</td><td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${shipping === 0 ? "Standard Shipping — Confirmed after order" : cad(shipping)}</td></tr>
       ${tax > 0 ? `<tr><td style="padding:4px 0;color:#b8ad99;font-size:13px;">Tax</td><td style="padding:4px 0;color:#f5efe4;font-size:13px;text-align:right;">${cad(tax)}</td></tr>` : ""}
       <tr>
         <td style="padding:12px 0 4px;border-top:1px solid #3d3322;color:#e5c158;font-size:16px;font-weight:700;">Total Paid</td>

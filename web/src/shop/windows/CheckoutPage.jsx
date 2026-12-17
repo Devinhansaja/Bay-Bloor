@@ -34,7 +34,7 @@ function OrderTable({ cart, byId, subtotal, delivery, tax, country }) {
       </tbody>
       <tfoot>
         <tr><th>Subtotal</th><td>{money(subtotal)}</td></tr>
-        <tr><th>{deliveryLabel}</th><td>{delivery === null ? "We'll confirm it" : delivery === 0 ? "Free" : money(delivery)}</td></tr>
+        <tr><th>{deliveryLabel}</th><td>{delivery === null || delivery === 0 ? "Standard Shipping — Confirmed after order" : money(delivery)}</td></tr>
         {tax.label && (
           <tr><th>{tax.label}</th><td>{tax.amount === 0 ? "CAD 0.00" : money(tax.amount)}</td></tr>
         )}

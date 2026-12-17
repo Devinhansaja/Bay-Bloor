@@ -51,7 +51,7 @@ export default function CartDrawer({ open, onClose, onCheckout }) {
       <div className="drawer-foot">
         <p><span>Subtotal</span><strong id="subtotal">{money(subtotal)}</strong></p>
         {cart.length > 0 && delivery !== null && (
-          <p><span>Delivery within Canada</span><strong id="delivery">{delivery === 0 ? "Free" : money(delivery)}</strong></p>
+          <p><span>Shipping</span><strong id="delivery">{delivery === 0 ? "Standard Shipping — Confirmed after order" : money(delivery)}</strong></p>
         )}
         <button type="button" className="btn" id="checkout" disabled={!cart.length} onClick={onCheckout}>
           <span>Checkout</span> <Icon name="arrow" />
