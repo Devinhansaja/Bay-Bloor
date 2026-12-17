@@ -1,4 +1,5 @@
 import { FilterLink } from "../ShopContext.jsx";
+import { SantaFlights } from "../christmas/Effects.jsx";
 import OfferBar from "./OfferBar.jsx";
 import { COLLECTION } from "../year.js";
 
@@ -7,7 +8,7 @@ export default function TopBanner() {
   return (
     <section className="top-banner" id="home" aria-label={`Collection ${COLLECTION}`}>
       <OfferBar />
-      <FilterLink filter="all" className="top-banner-stage">
+      <FilterLink filter="all" className="top-banner-stage santa-sky">
         {/* A blurred copy fills the space on very wide screens, so the picture is never cut */}
         <img className="top-banner-fill" src="/images/site/banner-1.webp" alt="" />
         <span className="top-banner-frame">
@@ -15,6 +16,7 @@ export default function TopBanner() {
             alt={`Collection ${COLLECTION}, style for every occasion. Eight models in yoga, business, evening, batik and casual wear. Shop now.`} />
           <span className="top-banner-shine" aria-hidden="true" />
         </span>
+        <SantaFlights />
       </FilterLink>
     </section>
   );

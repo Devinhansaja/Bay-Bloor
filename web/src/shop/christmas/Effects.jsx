@@ -64,61 +64,52 @@ function Snow() {
 }
 
 /* ---------- Santa's sleigh ---------- */
-// A flight starts every 15 seconds while one of these sections is on screen.
-// Flights take turns: one in front of the words, the next behind them.
-const EVERY = 15_000;
-const CHECK_AGAIN = 1_000;
+// One Santa flies left-to-right across the middle of the screen, then waits 15 seconds before flying again.
+const GAP_MS = 15_000;
 const SPARKLES = [0, 1, 2, 3, 4, 5, 6, 7];
-let lastStart = Date.now() - EVERY + 3_000; // the first flight comes soon after the page opens
-let flightCount = 0;
 
-function Flights() {
-  const ref = useRef(null);
-  const [flight, setFlight] = useState(null); // { number, front } while flying
+function GlobalSanta() {
+  const [flight, setFlight] = useState(0);
+  const [flying, setFlying] = useState(false);
+  const hasFlown = useRef(false);
 
   useEffect(() => {
-    if (flight) return undefined;
-    let onScreen = false;
-    // On a phone a section can be taller than the screen, so count how much of the screen it fills too.
-    const watcher = new IntersectionObserver(([entry]) => {
-      onScreen = entry.isIntersecting && entry.intersectionRect.height >= Math.min(entry.boundingClientRect.height, innerHeight) * 0.3;
-    }, { threshold: [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.8, 1] });
-    watcher.observe(ref.current);
-    const timer = setInterval(() => {
-      // Fly only while someone can see this section, and no window such as the bag is open.
-      if (!onScreen || document.hidden || document.querySelector("dialog[open]") || Date.now() - lastStart < EVERY) return;
-      lastStart = Date.now();
-      flightCount += 1;
-      // In a section taller than the screen, fly across the part that can be seen.
-      const box = ref.current.getBoundingClientRect();
-      const top = box.height > innerHeight * 1.1 ? `${Math.round(Math.min(Math.max(-box.top + innerHeight * 0.18, 0), box.height - 120))}px` : null;
-      setFlight({ number: flightCount, front: flightCount % 2 === 1, top });
-    }, CHECK_AGAIN);
-    return () => { clearInterval(timer); watcher.disconnect(); };
-  }, [flight]);
+    if (flying) return undefined;
+    const delay = hasFlown.current ? GAP_MS : 2_000;
+    let retry = 0;
+    const launch = () => {
+      if (document.hidden || document.querySelector("dialog[open]")) {
+        retry = setTimeout(launch, 1_000);
+        return;
+      }
+      hasFlown.current = true;
+      setFlight((n) => n + 1);
+      setFlying(true);
+    };
+    const timer = setTimeout(launch, delay);
+    return () => { clearTimeout(timer); clearTimeout(retry); };
+  }, [flying]);
+
+  if (!flying) return null;
 
   return (
-    <div ref={ref} className={flight?.front ? "sleigh-sky front" : "sleigh-sky"} aria-hidden="true">
-      {flight && (
-        <div key={flight.number} className="sleigh" style={flight.top ? { "--sleigh-top": flight.top } : undefined} onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFlight(null); }}>
-          <div className="sleigh-wave">
-            {SPARKLES.map((i) => <i key={i} style={{ "--i": i }} />)}
-            <img src="/images/site/santa-sleigh.webp" alt="" width="480" height="216" />
-          </div>
+    <div className="sleigh-stage" aria-hidden="true">
+      <div key={flight} className="sleigh" onAnimationEnd={(e) => { if (e.target === e.currentTarget) setFlying(false); }}>
+        <div className="sleigh-wave">
+          {SPARKLES.map((i) => <i key={i} style={{ "--i": i }} />)}
+          <img src="/images/site/santa-sleigh.webp" alt="" width="480" height="216" />
         </div>
-      )}
+      </div>
     </div>
   );
 }
 
-/** Santa flies through a section now and then. Put this inside a section that has the "santa-sky" class. */
+/** Kept for section imports; Santa now flies globally across whichever section is on screen. */
 export function SantaFlights() {
-  const active = useEffectsOn();
-  const reduced = useVisitorWantsLessMotion();
-  return christmas && active && !reduced ? <Flights /> : null;
+  return null;
 }
 
-/** Snow, and the button that turns the snow and Santa off. Visitors who prefer less motion get neither. */
+/** Snow, Santa flight, and the button that turns them off. */
 export function ChristmasEffects() {
   const active = useEffectsOn();
   const reduced = useVisitorWantsLessMotion();
@@ -126,6 +117,7 @@ export function ChristmasEffects() {
   return (
     <>
       {active && <Snow />}
+      {active && <GlobalSanta />}
       <button className="xmas-toggle" aria-pressed={active} aria-label="Christmas effects" title={active ? "Turn off snow and Santa" : "Turn on snow and Santa"}
         onClick={() => setOn(!active)}><span aria-hidden="true">❄</span></button>
     </>
