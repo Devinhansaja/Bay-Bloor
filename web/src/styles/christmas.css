@@ -5,27 +5,29 @@
 
 /* ---------- Santa: flies left-to-right across the middle of the screen every 15s ---------- */
 .sleigh-stage { position: fixed; inset: 0; z-index: 14; overflow: hidden; pointer-events: none; }
-.sleigh { --size: clamp(110px, 12.5vw, 180px); position: absolute; top: 50%; left: 0; width: var(--size); translate: 0 -50%; animation: sleigh-fly 11s linear both; }
+.sleigh { --size: clamp(170px, 20vw, 290px); position: absolute; top: 50%; left: 0; width: var(--size); translate: 0 -50%; animation: sleigh-fly 11s linear both; }
 @keyframes sleigh-fly {
   0% { transform: translateX(calc(var(--size) * -1.6)); opacity: 0; }
-  8%, 92% { opacity: .92; }
+  8%, 92% { opacity: 1; }
   100% { transform: translateX(calc(100vw + var(--size) * .8)); opacity: 0; }
 }
 .sleigh-wave { animation: sleigh-wave 6.5s ease-in-out infinite; }
-.sleigh-wave img { position: relative; width: 100%; height: auto; filter: drop-shadow(0 10px 14px rgb(20 12 4 / .18)); }
+.sleigh-wave img { position: relative; width: 100%; height: auto; filter: saturate(1.35) contrast(1.06) drop-shadow(0 12px 18px rgb(20 12 4 / .24)); }
 @keyframes sleigh-wave {
   0%, 100% { transform: translateY(10px) rotate(-2deg); }
   50% { transform: translateY(-10px) rotate(1.8deg); }
 }
-/* Subtle champagne-gold stardust behind the sleigh */
-.sleigh i { position: absolute; right: calc(97% + var(--i) * 9px); top: calc(55% + (var(--i) - 4) * 2.5px); width: calc(6px - var(--i) * .45px); aspect-ratio: 1; background: #d8b467; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); opacity: 0; animation: sleigh-spark 1.3s calc(var(--i) * .15s) ease-out infinite; }
-.sleigh i:nth-of-type(even) { top: 70%; background: #f5e8c7; }
+/* Vibrant festive sparkles behind the sleigh */
+.sleigh i { position: absolute; right: calc(97% + var(--i) * 11px); top: calc(54% + (var(--i) - 4) * 3px); width: calc(10px - var(--i) * .6px); aspect-ratio: 1; background: #ffd24c; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); opacity: 0; animation: sleigh-spark 1.2s calc(var(--i) * .13s) ease-out infinite; }
+.sleigh i:nth-of-type(2n) { top: 70%; background: #fff5cc; }
+.sleigh i:nth-of-type(3n) { background: #ff5c6c; }
+.sleigh i:nth-of-type(4n) { background: #4cd98c; }
 @keyframes sleigh-spark {
-  0% { opacity: 0; transform: scale(.25); }
-  30% { opacity: .65; transform: scale(1); }
-  100% { opacity: 0; transform: translate(-12px, 10px) scale(.2) rotate(60deg); }
+  0% { opacity: 0; transform: scale(.3); }
+  30% { opacity: .95; transform: scale(1.25); }
+  100% { opacity: 0; transform: translate(-15px, 12px) scale(.2) rotate(75deg); }
 }
-[data-theme="night"] .sleigh-wave img { filter: brightness(.85) sepia(.14) drop-shadow(0 10px 14px rgb(0 0 0 / .24)); }
+[data-theme="night"] .sleigh-wave img { filter: saturate(1.25) brightness(.92) drop-shadow(0 12px 18px rgb(0 0 0 / .3)); }
 
 /* ---------- Credit for the 3D models ---------- */
 .xmas-credit { color: #a39d95; font-size: 11px; }
