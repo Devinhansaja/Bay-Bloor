@@ -98,7 +98,7 @@ async function syncUserRole(decoded, fallbackName = "") {
   };
 }
 
-const PUBLIC_CACHE = { "Cache-Control": "public, max-age=10, s-maxage=30, stale-while-revalidate=300" };
+const PUBLIC_CACHE = { "Cache-Control": "public, max-age=15, s-maxage=60, stale-while-revalidate=600" };
 
 async function createAdminSession(req, user) {
   const now = Date.now();
@@ -480,10 +480,10 @@ async function route(req) {
       },
     };
   }
-  if (path === "/api/products" && get) return reply(await shopProducts());
+  if (path === "/api/products" && get) return reply(await shopProducts(), PUBLIC_CACHE);
   if (path === "/api/promos" && get) return reply(await livePromos(), PUBLIC_CACHE);
   if (path === "/api/gallery" && get) return reply(await liveGallery(), PUBLIC_CACHE);
-  if (path === "/api/categories" && get) return reply(await allCategories());
+  if (path === "/api/categories" && get) return reply(await allCategories(), PUBLIC_CACHE);
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     const methods = methodsFor(settings, req.https);
