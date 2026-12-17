@@ -51,8 +51,14 @@ const LIVE = MONERIS_CONFIGURED ? MONERIS_ENV === "prod" : /^(sk|rk)_live_/.test
 const override = process.env.STRIPE_API_BASE || "";
 const STRIPE_API = /^http:\/\/127\.0\.0\.1:\d+$/.test(override) && !LIVE ? override : "https://api.stripe.com";
 
+const RESEND_API_KEY = process.env.RESEND_API_KEY || "";
+const EMAIL_FROM = process.env.EMAIL_FROM || "Bay & Bloor Designers <onboarding@resend.dev>";
+const ORDER_NOTIFY_EMAILS = (process.env.ORDER_NOTIFY_EMAIL || "info@bayandbloordesigners.com")
+  .split(",").map((e) => e.trim()).filter(Boolean);
+
 module.exports = {
   ROOT, CLOUD, STRIPE_KEY, STRIPE_HOOK, LIVE, STRIPE_API,
+  RESEND_API_KEY, EMAIL_FROM, ORDER_NOTIFY_EMAILS,
   MONERIS_STORE_ID, MONERIS_MERCHANT_ID, MONERIS_API_TOKEN, MONERIS_CHECKOUT_ID, MONERIS_ENV, MONERIS_CONFIGURED, MONERIS_READY,
   FIREBASE_SERVICE_ACCOUNT_PATH, FIREBASE_SERVICE_ACCOUNT_JSON,
   FIREBASE_PROJECT_ID, FIREBASE_CLIENT_EMAIL, FIREBASE_PRIVATE_KEY,
