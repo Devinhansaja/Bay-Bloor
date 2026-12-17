@@ -451,10 +451,10 @@ async function route(req) {
       },
     };
   }
-  if (path === "/api/products" && get) return reply(await shopProducts(), PUBLIC_CACHE);
+  if (path === "/api/products" && get) return reply(await shopProducts());
   if (path === "/api/promos" && get) return reply(await livePromos(), PUBLIC_CACHE);
   if (path === "/api/gallery" && get) return reply(await liveGallery(), PUBLIC_CACHE);
-  if (path === "/api/categories" && get) return reply(await allCategories(), PUBLIC_CACHE);
+  if (path === "/api/categories" && get) return reply(await allCategories());
   if (path === "/api/config" && get) {
     const settings = await getSettings();
     const methods = methodsFor(settings, req.https);

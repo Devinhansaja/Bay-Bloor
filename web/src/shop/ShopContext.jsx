@@ -1,4 +1,5 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { subscribeCatalogUpdates } from "../shared/catalogSync.js";
 import { toast } from "../shared/toast.jsx";
 import { NO_SIZE, cleanCart, coloursOf, emailPriceQuestion, hasPrice, inBag, maxOf, photoOf, photoUrl, categoryTools } from "./catalogue.js";
 import { bagLanded, flyToBag } from "./effects.js";
@@ -20,11 +21,48 @@ const ShopContext = createContext(null);
 export const useShop = () => useContext(ShopContext);
 
 /** `products` is null if the list couldn't be loaded. Saved bags and wishlists are then left alone. */
-export function ShopProvider({ products: loaded, categories, children }) {
+export function ShopProvider({ products: initialProducts, categories: initialCategories, children }) {
+  const [loaded, setLoaded] = useState(initialProducts);
+  const [categories, setCategories] = useState(initialCategories);
   const loadFailed = loaded === null;
   const products = useMemo(() => loaded || [], [loaded]);
   const byId = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const cats = useMemo(() => categoryTools(categories), [categories]);
+
+  const lastProductsJson = useRef(JSON.stringify(initialProducts));
+  const lastCategoriesJson = useRef(JSON.stringify(initialCategories));
+  const refreshing = useRef(false);
+
+  const refreshCatalog = useCallback(async () => {
+    if (refreshing.current) return;
+    refreshing.current = true;
+    try {
+      const [prodRes, catRes] = await Promise.all([
+        fetch("/api/products", { cache: "no-store" }),
+        fetch("/api/categories", { cache: "no-store" }),
+      ]);
+      if (prodRes.ok) {
+        const nextProducts = await prodRes.json();
+        const nextJson = JSON.stringify(nextProducts);
+        if (nextJson !== lastProductsJson.current) {
+          lastProductsJson.current = nextJson;
+          setLoaded(nextProducts);
+        }
+      }
+      if (catRes.ok) {
+        const nextCategories = await catRes.json();
+        const nextJson = JSON.stringify(nextCategories);
+        if (nextJson !== lastCategoriesJson.current) {
+          lastCategoriesJson.current = nextJson;
+          setCategories(nextCategories);
+        }
+      }
+    } catch { /* keep current catalog when offline */ } finally {
+      refreshing.current = false;
+    }
+  }, []);
+
+  useEffect(() => subscribeCatalogUpdates(refreshCatalog), [refreshCatalog]);
 
   const [cart, setCartState] = useState(() => cleanCart(load(CART_KEY), byId));
   const [wishlist, setWishlist] = useState(() => load(WISHLIST_KEY).filter((id) => byId.has(id)));
