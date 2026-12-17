@@ -91,6 +91,7 @@ export default function AccountModal({ open, onClose, onUserChange }) {
   const [hasPasswordProvider, setHasPasswordProvider] = useState(false);
   const [mode, setMode] = useState("login"); // login | signup | forgot | change-pw-guest | edit-profile | change-pw
   const [name, setName] = useState("");
+  const [shipping, setShipping] = useState({ phone: "", country: "CA", line1: "", line2: "", city: "", state: "", postal_code: "" });
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
@@ -151,7 +152,36 @@ export default function AccountModal({ open, onClose, onUserChange }) {
 
   function openEditProfile() {
     setName(user?.name || "");
+    const s = user?.shipping || {};
+    setShipping({
+      phone: s.phone || "",
+      country: s.country || "CA",
+      line1: s.line1 || "",
+      line2: s.line2 || "",
+      city: s.city || "",
+      state: s.state || "",
+      postal_code: s.postal_code || "",
+    });
     resetMessages("edit-profile");
+  }
+
+  async function removeSavedCard() {
+    const fbUser = auth?.currentUser;
+    if (!fbUser || !user) return;
+    setBusy(true);
+    setError("");
+    try {
+      const idToken = await fbUser.getIdToken();
+      const { user: updated } = await sendJson("PUT", "/api/auth/profile", {
+        idToken, name: user.name || fbUser.displayName || "Customer", removeCard: true,
+      });
+      setUser(updated);
+      onUserChange?.(updated);
+      toast("Saved card removed");
+    } catch (err) {
+      setError(err.message);
+    }
+    setBusy(false);
   }
 
   async function completeLogin(fbUser, displayName = "") {
@@ -229,21 +259,26 @@ export default function AccountModal({ open, onClose, onUserChange }) {
         const cleanName = name.trim();
         if (!cleanName) throw new Error("Please enter your name.");
         await updateProfile(fbUser, { displayName: cleanName });
-        const idToken = await fbUser.getIdToken(true);
-        const { user: updated } = await sendJson("PUT", "/api/auth/profile", { idToken, name: cleanName });
+        const idToken = await fbUser.getIdToken();
+        const { user: updated } = await sendJson("PUT", "/api/auth/profile", { idToken, name: cleanName, shipping });
         setUser(updated);
         onUserChange?.(updated);
         toast("Profile updated!");
         resetMessages("login");
       } else if (mode === "change-pw") {
-        if (password.length < 8) throw new Error("New password must be at least 8 characters.");
-        if (password !== confirmPassword) throw new Error("New passwords do not match.");
         const fbUser = auth.currentUser;
         if (!fbUser?.email) throw new Error("Please sign out and sign in again.");
-        await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbUser.email, currentPassword));
-        await updatePassword(fbUser, password);
-        toast("Password updated!");
-        resetMessages("login");
+        if (!hasPasswordProvider) {
+          await sendPasswordResetEmail(auth, fbUser.email);
+          setNotice(`Password setup email sent to ${fbUser.email}. Check your inbox (and spam folder).`);
+        } else {
+          if (password.length < 8) throw new Error("New password must be at least 8 characters.");
+          if (password !== confirmPassword) throw new Error("New passwords do not match.");
+          await reauthenticateWithCredential(fbUser, EmailAuthProvider.credential(fbUser.email, currentPassword));
+          await updatePassword(fbUser, password);
+          toast("Password updated!");
+          resetMessages("login");
+        }
       }
     } catch (err) {
       redirecting.current = false;
@@ -311,13 +346,45 @@ export default function AccountModal({ open, onClose, onUserChange }) {
 
       {user ? (
         mode === "edit-profile" ? (
-          <form className="account-form account-view" key="edit-profile" onSubmit={onSubmit}>
+          <form className="account-form account-view account-edit-scroll" key="edit-profile" onSubmit={onSubmit}>
             <h2 id="accountTitle">Edit Profile</h2>
-            <p className="account-hint">Update how your name appears on your account.</p>
+            <p className="account-hint">Saved details automatically fill in at checkout.</p>
             <label>Full name
               <input type="text" autoComplete="name" required maxLength="120"
                 value={name} onChange={(e) => setName(e.target.value)} />
             </label>
+            <label>Phone
+              <input type="tel" autoComplete="tel" maxLength="40" placeholder="+1 (416) 555-0199"
+                value={shipping.phone} onChange={(e) => setShipping({ ...shipping, phone: e.target.value })} />
+            </label>
+            <label>Street address
+              <input type="text" autoComplete="street-address" maxLength="200" placeholder="House number and street name"
+                value={shipping.line1} onChange={(e) => setShipping({ ...shipping, line1: e.target.value })} />
+            </label>
+            <label>Apartment / Suite (optional)
+              <input type="text" maxLength="200"
+                value={shipping.line2} onChange={(e) => setShipping({ ...shipping, line2: e.target.value })} />
+            </label>
+            <div className="account-two">
+              <label>City
+                <input type="text" autoComplete="address-level2" maxLength="120"
+                  value={shipping.city} onChange={(e) => setShipping({ ...shipping, city: e.target.value })} />
+              </label>
+              <label>Province / State
+                <input type="text" autoComplete="address-level1" maxLength="60" placeholder="ON"
+                  value={shipping.state} onChange={(e) => setShipping({ ...shipping, state: e.target.value })} />
+              </label>
+            </div>
+            <div className="account-two">
+              <label>Postal / ZIP code
+                <input type="text" autoComplete="postal-code" maxLength="30" placeholder="M5X 1C7"
+                  value={shipping.postal_code} onChange={(e) => setShipping({ ...shipping, postal_code: e.target.value })} />
+              </label>
+              <label>Country code
+                <input type="text" maxLength="2" placeholder="CA"
+                  value={shipping.country} onChange={(e) => setShipping({ ...shipping, country: e.target.value.toUpperCase() })} />
+              </label>
+            </div>
             {error && <p className="account-error" role="alert">{error}</p>}
             <button className="btn account-primary-cta" disabled={busy}>
               <span>{busy ? "Saving…" : "Save Changes"}</span>
@@ -327,24 +394,39 @@ export default function AccountModal({ open, onClose, onUserChange }) {
           </form>
         ) : mode === "change-pw" ? (
           <form className="account-form account-view" key="change-pw" onSubmit={onSubmit}>
-            <h2 id="accountTitle">Change Password</h2>
-            <label>Current password
-              <input type="password" autoComplete="current-password" required maxLength="200"
-                value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
-            </label>
-            <label>New password (8+ characters)
-              <input type="password" autoComplete="new-password" required minLength="8" maxLength="200"
-                value={password} onChange={(e) => setPassword(e.target.value)} />
-            </label>
-            <label>Confirm new password
-              <input type="password" autoComplete="new-password" required minLength="8" maxLength="200"
-                value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
-            </label>
+            <h2 id="accountTitle">{hasPasswordProvider ? "Change Password" : "Set / Change Password"}</h2>
+            {hasPasswordProvider ? (
+              <>
+                <label>Current password
+                  <input type="password" autoComplete="current-password" required maxLength="200"
+                    value={currentPassword} onChange={(e) => setCurrentPassword(e.target.value)} />
+                </label>
+                <label>New password (8+ characters)
+                  <input type="password" autoComplete="new-password" required minLength="8" maxLength="200"
+                    value={password} onChange={(e) => setPassword(e.target.value)} />
+                </label>
+                <label>Confirm new password
+                  <input type="password" autoComplete="new-password" required minLength="8" maxLength="200"
+                    value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+                </label>
+                <button className="btn account-primary-cta" disabled={busy}>
+                  <span>{busy ? "Updating…" : "Update Password"}</span>
+                  <AccountIcons name="arrow" />
+                </button>
+              </>
+            ) : (
+              <>
+                <p className="account-hint">
+                  You signed in with Google ({user.email}). Send a secure link to set or change a password for your account.
+                </p>
+                <button className="btn account-primary-cta" disabled={busy}>
+                  <span>{busy ? "Sending…" : "Send Password Setup Email"}</span>
+                  <AccountIcons name="arrow" />
+                </button>
+              </>
+            )}
+            {notice && <p className="account-success" role="status">{notice}</p>}
             {error && <p className="account-error" role="alert">{error}</p>}
-            <button className="btn account-primary-cta" disabled={busy}>
-              <span>{busy ? "Updating…" : "Update Password"}</span>
-              <AccountIcons name="arrow" />
-            </button>
             <button type="button" className="account-back-btn" disabled={busy} onClick={() => resetMessages("login")}>← Back to Account</button>
           </form>
         ) : (
@@ -373,20 +455,27 @@ export default function AccountModal({ open, onClose, onUserChange }) {
                 <button type="button" className="account-tile" disabled={busy} onClick={openEditProfile}>
                   <span className="account-tile-icon"><AccountIcons name="edit" /></span>
                   <span className="account-tile-text">
-                    <strong>Edit Profile</strong>
-                    <small>Update your display name</small>
+                    <strong>Edit Profile &amp; Address</strong>
+                    <small>{user.shipping?.line1 ? `${user.shipping.line1}${user.shipping.city ? `, ${user.shipping.city}` : ""}` : "Save your checkout & delivery details"}</small>
                   </span>
                   <span className="account-tile-chev"><AccountIcons name="chevron" /></span>
                 </button>
-                {hasPasswordProvider && (
-                  <button type="button" className="account-tile" disabled={busy} onClick={() => resetMessages("change-pw")}>
-                    <span className="account-tile-icon"><AccountIcons name="lock" /></span>
-                    <span className="account-tile-text">
-                      <strong>Change Password</strong>
-                      <small>Update your account security</small>
+                <button type="button" className="account-tile" disabled={busy} onClick={() => resetMessages("change-pw")}>
+                  <span className="account-tile-icon"><AccountIcons name="lock" /></span>
+                  <span className="account-tile-text">
+                    <strong>{hasPasswordProvider ? "Change Password" : "Set / Change Password"}</strong>
+                    <small>{hasPasswordProvider ? "Update your account password" : "Add or reset a login password"}</small>
+                  </span>
+                  <span className="account-tile-chev"><AccountIcons name="chevron" /></span>
+                </button>
+                {user.savedCard && (
+                  <div className="account-saved-card">
+                    <span>
+                      <strong>{user.savedCard.brand} •••• {user.savedCard.last4}</strong>
+                      <small>{user.savedCard.expiry ? `Exp ${user.savedCard.expiry}` : "Saved payment card"}</small>
                     </span>
-                    <span className="account-tile-chev"><AccountIcons name="chevron" /></span>
-                  </button>
+                    <button type="button" className="account-remove-card" disabled={busy} onClick={removeSavedCard}>Remove</button>
+                  </div>
                 )}
               </div>
               <button type="button" className="account-signout" disabled={busy} onClick={handleSignOut}>

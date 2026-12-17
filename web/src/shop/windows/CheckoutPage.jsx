@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import Dialog from "../../shared/Dialog.jsx";
+import { auth } from "../../shared/firebase.js";
 import { cx, money } from "../../shared/format.js";
 import Icon from "../../shared/Icon.jsx";
 import { toast } from "../../shared/toast.jsx";
@@ -120,7 +121,7 @@ function loadMonerisScript(mode) {
 }
 
 /** The checkout page: billing details, the order, the ways to pay and Place Order, all on one page. */
-export default function CheckoutPage({ open, onClose, onBackToBag }) {
+export default function CheckoutPage({ open, onClose, onBackToBag, accountUser, onUserChange }) {
   const { cart, byId, subtotal, config, clearCart } = useShop();
   const [note, setNote] = useState("");
   const [method, setMethod] = useState("");
@@ -130,8 +131,11 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
   const [loading, setLoading] = useState(false);
   const [monerisSession, setMonerisSession] = useState(null);
   const [cardInfo, setCardInfo] = useState({ name: "", number: "", expiry: "", cvv: "" });
+  const [useSavedCard, setUseSavedCard] = useState(false);
+  const [saveCardPrompt, setSaveCardPrompt] = useState(false);
   const noteBox = useRef(null);
   const monerisRef = useRef(null);
+  const savedCard = accountUser?.savedCard || null;
   const country = details.country || "CA";
   const delivery = deliveryCost(cart, byId, shippingForCountry(config, country));
   const tax = calculateTax(config.taxMode, country, details.state, delivery === null ? null : subtotal + delivery);
@@ -159,17 +163,37 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
     return d.length > 2 ? `${d.slice(0, 2)}/${d.slice(2)}` : d;
   };
 
-  // A finished order isn't shown again the next time checkout opens.
+  // Auto-fill billing & delivery details from the signed-in user's profile whenever checkout opens.
   useEffect(() => {
     if (!open) {
       monerisRef.current?.closeCheckout?.("");
       monerisRef.current = null;
       setMonerisSession(null);
       setCardInfo({ name: "", number: "", expiry: "", cvv: "" });
+      setSaveCardPrompt(false);
       setPlaced(null);
       setAgreed(false);
+      return;
     }
-  }, [open]);
+    if (accountUser) {
+      const s = accountUser.shipping || {};
+      setDetails((prev) => ({
+        ...prev,
+        name: accountUser.name || prev.name || "",
+        email: accountUser.email || prev.email || "",
+        phone: s.phone || prev.phone || "",
+        country: s.country || prev.country || "CA",
+        line1: s.line1 || prev.line1 || "",
+        line2: s.line2 ?? prev.line2 ?? "",
+        city: s.city || prev.city || "",
+        state: s.state || prev.state || "ON",
+        postal_code: s.postal_code || prev.postal_code || "",
+      }));
+      setUseSavedCard(Boolean(accountUser.savedCard));
+    } else {
+      setUseSavedCard(false);
+    }
+  }, [open, accountUser]);
   // Nothing left to buy: back to the shop.
   useEffect(() => { if (open && !placed && !monerisSession && !cart.length) onClose(); }, [open, placed, monerisSession, cart.length, onClose]);
   // Coming back with the browser's Back button from Stripe: make the button usable again.
@@ -246,26 +270,39 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [monerisSession]);
 
-  async function placeOrder(e) {
-    e.preventDefault();
-    if (needsNote && note.trim().length < 2) {
-      toast("Please add your preferred size and colour");
-      noteBox.current.focus();
-      return;
-    }
+  async function submitOrder(shouldSaveCard = false) {
+    setSaveCardPrompt(false);
     setLoading(true);
     try {
       const { line1, line2, city, state, postal_code, country, ...person } = details;
       const customer = { ...person, address: { line1, line2, city, state, postal_code, country: country || "CA" } };
+      const idToken = auth?.currentUser ? await auth.currentUser.getIdToken().catch(() => "") : "";
       if (card) {
         const payload = isMonerisDirect
-          ? { items: cart, note: note.trim(), customer, card: cardInfo }
+          ? {
+            items: cart, note: note.trim(), customer, idToken: idToken || undefined,
+            useSavedCard: Boolean(useSavedCard && savedCard),
+            saveCard: Boolean(shouldSaveCard && !useSavedCard),
+            ...(useSavedCard && savedCard ? {} : { card: cardInfo }),
+          }
           : isMonerisCard
             ? { items: cart, note: note.trim(), customer }
             : { items: cart, note: note.trim() };
         const data = await send("/api/checkout", payload);
         if (data.provider === "moneris_direct") {
           try { localStorage.setItem(DETAILS_KEY, JSON.stringify(details)); } catch { /* storage unavailable */ }
+          if (accountUser && onUserChange) {
+            onUserChange({
+              ...accountUser,
+              shipping: {
+                phone: person.phone || "", country: country || "CA",
+                line1, line2, city, state, postal_code,
+              },
+              ...(data.savedCard ? { savedCard: data.savedCard } : {}),
+            });
+          }
+          if (data.savedCard) toast("Card saved to your profile");
+          else if (data.cardSaveNote) toast(data.cardSaveNote);
           setCardInfo({ name: "", number: "", expiry: "", cvv: "" });
           clearCart();
           setNote("");
@@ -295,6 +332,21 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
       toast(offline ? "Connection problem. Nothing was ordered or charged. Please try again." : err.message);
     }
     setLoading(false);
+  }
+
+  async function placeOrder(e) {
+    e.preventDefault();
+    if (needsNote && note.trim().length < 2) {
+      toast("Please add your preferred size and colour");
+      noteBox.current.focus();
+      return;
+    }
+    // For signed-in users entering a new card, ask via popup if they want to save it to their profile.
+    if (isMonerisDirect && accountUser && !useSavedCard) {
+      setSaveCardPrompt(true);
+      return;
+    }
+    await submitOrder(false);
   }
 
   return (
@@ -351,36 +403,56 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
                     {chosen === id && (
                       id === "card" && isMonerisDirect ? (
                         <div className="co-card-fields">
-                          <label className="pay-field wide">Name on card *
-                            <input type="text" autoComplete="cc-name" required maxLength="100" placeholder="Name as shown on card"
-                              value={cardInfo.name} onChange={(e) => setCardInfo({ ...cardInfo, name: e.target.value })} />
-                          </label>
-                          <label className="pay-field wide">
-                            <span className="card-label-row">
-                              <span>Card number *</span>
-                              <span className="card-brands" aria-live="polite">
-                                {cardBrand ? (
-                                  <CardBrandLogo id={cardBrand.id} active />
-                                ) : (
-                                  <>
-                                    <CardBrandLogo id="visa" />
-                                    <CardBrandLogo id="mastercard" />
-                                    <CardBrandLogo id="amex" />
-                                  </>
-                                )}
-                              </span>
-                            </span>
-                            <input type="text" inputMode="numeric" autoComplete="cc-number" required maxLength="23" placeholder="4532 0151 1283 0366"
-                              value={cardInfo.number} onChange={(e) => setCardInfo({ ...cardInfo, number: formatCardNum(e.target.value) })} />
-                          </label>
-                          <label className="pay-field">Expiry (MM/YY) *
-                            <input type="text" inputMode="numeric" autoComplete="cc-exp" required maxLength="5" placeholder="MM/YY"
-                              value={cardInfo.expiry} onChange={(e) => setCardInfo({ ...cardInfo, expiry: formatExpiry(e.target.value) })} />
-                          </label>
-                          <label className="pay-field">Security code (CVV) *
-                            <input type="password" inputMode="numeric" autoComplete="cc-csc" required maxLength="4" placeholder={cardBrand?.id === "amex" ? "1234" : "123"}
-                              value={cardInfo.cvv} onChange={(e) => setCardInfo({ ...cardInfo, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
-                          </label>
+                          {savedCard && (
+                            <div className="saved-card-box">
+                              <label className={cx("saved-card-opt", useSavedCard && "on")}>
+                                <input type="radio" name="cardChoice" checked={useSavedCard} onChange={() => setUseSavedCard(true)} />
+                                <CardBrandLogo id={savedCard.brand?.toLowerCase() || "visa"} active={useSavedCard} />
+                                <span>
+                                  <b>{savedCard.brand} •••• {savedCard.last4}</b>
+                                  <small>{savedCard.name}{savedCard.expiry ? ` · Exp ${savedCard.expiry}` : ""}</small>
+                                </span>
+                              </label>
+                              <label className={cx("saved-card-opt", !useSavedCard && "on")}>
+                                <input type="radio" name="cardChoice" checked={!useSavedCard} onChange={() => setUseSavedCard(false)} />
+                                <span><b>Use a different card</b></span>
+                              </label>
+                            </div>
+                          )}
+                          {(!savedCard || !useSavedCard) && (
+                            <>
+                              <label className="pay-field wide">Name on card *
+                                <input type="text" autoComplete="cc-name" required maxLength="100" placeholder="Name as shown on card"
+                                  value={cardInfo.name} onChange={(e) => setCardInfo({ ...cardInfo, name: e.target.value })} />
+                              </label>
+                              <label className="pay-field wide">
+                                <span className="card-label-row">
+                                  <span>Card number *</span>
+                                  <span className="card-brands" aria-live="polite">
+                                    {cardBrand ? (
+                                      <CardBrandLogo id={cardBrand.id} active />
+                                    ) : (
+                                      <>
+                                        <CardBrandLogo id="visa" />
+                                        <CardBrandLogo id="mastercard" />
+                                        <CardBrandLogo id="amex" />
+                                      </>
+                                    )}
+                                  </span>
+                                </span>
+                                <input type="text" inputMode="numeric" autoComplete="cc-number" required maxLength="23" placeholder="4532 0151 1283 0366"
+                                  value={cardInfo.number} onChange={(e) => setCardInfo({ ...cardInfo, number: formatCardNum(e.target.value) })} />
+                              </label>
+                              <label className="pay-field">Expiry (MM/YY) *
+                                <input type="text" inputMode="numeric" autoComplete="cc-exp" required maxLength="5" placeholder="MM/YY"
+                                  value={cardInfo.expiry} onChange={(e) => setCardInfo({ ...cardInfo, expiry: formatExpiry(e.target.value) })} />
+                              </label>
+                              <label className="pay-field">Security code (CVV) *
+                                <input type="password" inputMode="numeric" autoComplete="cc-csc" required maxLength="4" placeholder={cardBrand?.id === "amex" ? "1234" : "123"}
+                                  value={cardInfo.cvv} onChange={(e) => setCardInfo({ ...cardInfo, cvv: e.target.value.replace(/\D/g, "").slice(0, 4) })} />
+                              </label>
+                            </>
+                          )}
                         </div>
                       ) : <p className="co-method-more">{more}</p>
                     )}
@@ -417,6 +489,25 @@ export default function CheckoutPage({ open, onClose, onBackToBag }) {
           </form>
         )}
       </div>
+      {saveCardPrompt && (
+        <div className="save-card-backdrop" role="dialog" aria-modal="true" aria-labelledby="saveCardTitle">
+          <div className="save-card-dialog">
+            <h3 id="saveCardTitle">Save card to your profile?</h3>
+            <p className="save-card-preview">
+              {cardBrand && <CardBrandLogo id={cardBrand.id} active />}
+              <span>{cardBrand?.label || "Card"} •••• {cardInfo.number.replace(/\D/g, "").slice(-4)}</span>
+            </p>
+            <p className="co-hint">
+              Save this card securely via Moneris Vault for faster future checkouts. Your CVV is never stored, and you can remove it anytime from your profile.
+            </p>
+            <div className="save-card-actions">
+              <button type="button" className="btn" disabled={loading} onClick={() => submitOrder(true)}>Save Card &amp; Pay</button>
+              <button type="button" className="btn btn-outline" disabled={loading} onClick={() => submitOrder(false)}>Pay Once (Don&apos;t Save)</button>
+              <button type="button" className="account-back-btn" disabled={loading} onClick={() => setSaveCardPrompt(false)}>Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
     </Dialog>
   );
 }

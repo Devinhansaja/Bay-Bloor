@@ -28,6 +28,15 @@ function luhnOk(digits) {
   return sum % 10 === 0;
 }
 
+function detectCardBrandServer(pan) {
+  if (/^4/.test(pan)) return "Visa";
+  if (/^(5[1-5]|222[1-9]|22[3-9]\d|2[3-6]\d{2}|27[01]\d|2720)/.test(pan)) return "Mastercard";
+  if (/^3[47]/.test(pan)) return "Amex";
+  if (/^(6011|65|64[4-9])/.test(pan)) return "Discover";
+  if (/^35(2[89]|[3-8]\d)/.test(pan)) return "JCB";
+  return "Card";
+}
+
 function cleanCard(card) {
   const name = typeof card?.name === "string" ? card.name.trim().slice(0, 100) : "";
   need(name.length >= 2, "Please enter the name on your card.");
@@ -42,7 +51,29 @@ function cleanCard(card) {
   const cvv = String(card?.cvv || "").replace(/\D/g, "");
   need(cvv.length === 3 || cvv.length === 4, "Enter a valid 3 or 4 digit security code (CVV).");
   // Moneris expects expdate in YYMM format.
-  return { pan, expdate: `${yy}${mm}`, cvv };
+  return { name, pan, expdate: `${yy}${mm}`, expDisplay: `${mm}/${yy}`, last4: pan.slice(-4), brand: detectCardBrandServer(pan), cvv };
+}
+
+async function saveCardToMonerisVault(card, customer) {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<request>
+  <store_id>${xmlEscape(MONERIS_STORE_ID)}</store_id>
+  <api_token>${xmlEscape(MONERIS_API_TOKEN)}</api_token>
+  <res_add_cc>
+    <email>${xmlEscape(customer.email || "")}</email>
+    <phone>${xmlEscape(customer.phone || "")}</phone>
+    <pan>${xmlEscape(card.pan)}</pan>
+    <expdate>${xmlEscape(card.expdate)}</expdate>
+    <crypt_type>7</crypt_type>
+  </res_add_cc>
+</request>`;
+  const replyXml = await monerisDirectRequest(xml);
+  const success = xmlTag(replyXml, "ResSuccess").toLowerCase() === "true";
+  const dataKey = xmlTag(replyXml, "DataKey");
+  if (!success || !dataKey) {
+    throw new Error(xmlTag(replyXml, "Message") || "Vault not enabled");
+  }
+  return { token: dataKey, brand: card.brand, last4: card.last4, expiry: card.expDisplay, name: card.name };
 }
 
 async function monerisDirectRequest(xmlBody) {
@@ -587,12 +618,21 @@ async function verifyMonerisReceipt(ticket) {
   };
 }
 
-/** Processes a direct card purchase via Moneris Gateway XML API (Store ID + API Token only, no Checkout ID). */
-async function createMonerisDirectPurchase(body, settings) {
+/** Processes a direct card purchase via Moneris Gateway XML API (or Moneris Vault saved card token). */
+async function createMonerisDirectPurchase(body, settings, userUid = null) {
   need(MONERIS_READY, "Moneris payment gateway is not configured yet.", 503);
   const note = typeof body.note === "string" ? body.note.trim().slice(0, 500) : "";
   const customer = cleanCustomer(body.customer);
-  const card = cleanCard(body.card);
+  const useSaved = Boolean(body.useSavedCard && userUid);
+  let vaultToken = "";
+  let card = null;
+  if (useSaved) {
+    const userSnap = await db.collection("users").doc(userUid).get();
+    vaultToken = userSnap.exists ? String(userSnap.data()?.savedCard?.token || "") : "";
+    need(vaultToken, "No saved card found on your profile. Please enter your card details.");
+  } else {
+    card = cleanCard(body.card);
+  }
   const { items, subtotal, shipping } = await checkBag(body.items, note, settings, customer.address.country);
   const tax = taxCentsFor(settings, customer.address.country, customer.address.state, subtotal + shipping);
   const total = subtotal + shipping + tax;
@@ -607,7 +647,20 @@ async function createMonerisDirectPurchase(body, settings) {
     note, items, stock_short: false, method: "card",
   });
 
-  const xml = `<?xml version="1.0" encoding="UTF-8"?>
+  const xml = useSaved
+    ? `<?xml version="1.0" encoding="UTF-8"?>
+<request>
+  <store_id>${xmlEscape(MONERIS_STORE_ID)}</store_id>
+  <api_token>${xmlEscape(MONERIS_API_TOKEN)}</api_token>
+  <res_purchase_cc>
+    <data_key>${xmlEscape(vaultToken)}</data_key>
+    <order_id>${xmlEscape(id)}</order_id>
+    <cust_id>${xmlEscape(customer.email.slice(0, 50))}</cust_id>
+    <amount>${(total / 100).toFixed(2)}</amount>
+    <crypt_type>7</crypt_type>
+  </res_purchase_cc>
+</request>`
+    : `<?xml version="1.0" encoding="UTF-8"?>
 <request>
   <store_id>${xmlEscape(MONERIS_STORE_ID)}</store_id>
   <api_token>${xmlEscape(MONERIS_API_TOKEN)}</api_token>
@@ -661,9 +714,42 @@ async function createMonerisDirectPurchase(body, settings) {
     });
     for (const u of updates) tx.update(u.ref, { qty: u.qty });
   });
+
+  // Save shipping details and (if requested) Moneris Vault token to the signed-in user's profile.
+  let savedCard = null;
+  let cardSaveNote = "";
+  if (userUid) {
+    const profilePatch = {
+      shipping: {
+        phone: customer.phone || "",
+        country: customer.address.country || "CA",
+        line1: customer.address.line1 || "",
+        line2: customer.address.line2 || "",
+        city: customer.address.city || "",
+        state: customer.address.state || "",
+        postal_code: customer.address.postal_code || "",
+      },
+      updated_at: Date.now(),
+    };
+    if (!useSaved && body.saveCard && card) {
+      try {
+        const vaulted = await saveCardToMonerisVault(card, customer);
+        profilePatch.savedCard = vaulted;
+        savedCard = { brand: vaulted.brand, last4: vaulted.last4, expiry: vaulted.expiry, name: vaulted.name };
+      } catch (e) {
+        console.error(`Moneris Vault save failed (${id}): ${e.message}`);
+        cardSaveNote = "Order paid! To save cards on file, enable Moneris Vault on your Moneris merchant account.";
+      }
+    }
+    await db.collection("users").doc(userUid).set(profilePatch, { merge: true }).catch(() => {});
+  }
+
   await notifyOrderPaid(id).catch((e) => console.error("Order email error:", e.message));
 
-  return { provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, tax, total };
+  return {
+    provider: "moneris_direct", id, payment: "paid", approved: true, subtotal, shipping, tax, total,
+    savedCard, cardSaveNote,
+  };
 }
 
 module.exports = {

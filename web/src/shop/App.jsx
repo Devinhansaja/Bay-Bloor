@@ -60,7 +60,8 @@ export default function App() {
       <QuickView onBuyNow={() => setCheckoutOpen(true)} />
       <AccountModal open={accountOpen} onClose={closeAccount} onUserChange={setAccountUser} />
       <CartDrawer open={cartOpen} onClose={() => setCartOpen(false)} onCheckout={() => { setCartOpen(false); setCheckoutOpen(true); }} />
-      <CheckoutPage open={checkoutOpen} onClose={closeCheckout} onBackToBag={() => { setCheckoutOpen(false); setCartOpen(true); }} />
+      <CheckoutPage open={checkoutOpen} onClose={closeCheckout} onBackToBag={() => { setCheckoutOpen(false); setCartOpen(true); }}
+        accountUser={accountUser} onUserChange={setAccountUser} />
       <GalleryPage />
       <ThanksDialog />
       <PromoPopup />

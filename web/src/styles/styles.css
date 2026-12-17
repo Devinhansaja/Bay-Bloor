@@ -654,3 +654,13 @@ body:has(dialog[open]) { overflow: hidden; }
 :is([data-theme="dark"], [data-theme="night"]) .account-role.admin { background: linear-gradient(135deg, #4b3a12, #32260a); color: #f6d884; }
 :is([data-theme="dark"], [data-theme="night"]) .account-signout { color: #ff8e99; border-color: color-mix(in srgb, #ff8e99 28%, transparent); }
 :is([data-theme="dark"], [data-theme="night"]) .account-signout:hover:not(:disabled) { background: color-mix(in srgb, #ff8e99 12%, transparent); border-color: color-mix(in srgb, #ff8e99 55%, transparent); }
+
+.account-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.account-edit-scroll { max-height: 62vh; overflow-y: auto; padding-right: 2px; }
+.account-saved-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 14px; border-radius: 14px; background: color-mix(in srgb, var(--sand) 58%, transparent); border: 1px solid var(--line); }
+.account-saved-card span { display: grid; gap: 1px; }
+.account-saved-card strong { font-size: 13px; }
+.account-saved-card small { font-size: 12px; color: var(--muted); }
+.account-remove-card { font-size: 12px; font-weight: 600; color: #c0392b; padding: 5px 10px; border-radius: 8px; border: 1px solid color-mix(in srgb, #c0392b 35%, transparent); }
+.account-remove-card:hover { background: color-mix(in srgb, #c0392b 12%, transparent); }
+:is([data-theme="dark"], [data-theme="night"]) .account-remove-card { color: #ff8e99; border-color: color-mix(in srgb, #ff8e99 35%, transparent); }

@@ -61,6 +61,25 @@ const cookie = (req, value, seconds) =>
 
 const isAdminRole = (role) => String(role || "").trim().toLowerCase() === "admin";
 
+function cleanShippingProfile(raw) {
+  if (!raw || typeof raw !== "object") return null;
+  const s = (v, max) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+  return {
+    phone: s(raw.phone, 40),
+    country: s(raw.country, 2).toUpperCase() || "CA",
+    line1: s(raw.line1, 200),
+    line2: s(raw.line2, 200),
+    city: s(raw.city, 120),
+    state: s(raw.state, 60),
+    postal_code: s(raw.postal_code, 30),
+  };
+}
+
+function publicSavedCard(card) {
+  if (!card || !card.token || !card.last4) return null;
+  return { brand: card.brand || "Card", last4: card.last4, expiry: card.expiry || "", name: card.name || "" };
+}
+
 async function syncUserRole(decoded, fallbackName = "") {
   const uid = decoded.uid;
   const email = String(decoded.email || "").trim().toLowerCase();
@@ -72,7 +91,11 @@ async function syncUserRole(decoded, fallbackName = "") {
   const photoURL = String(decoded.picture || existing?.photoURL || "").trim().slice(0, 500);
   const now = Date.now();
   await ref.set({ email, name, photoURL, role, created_at: existing?.created_at || now, updated_at: now }, { merge: true });
-  return { uid, email, name, photoURL, role };
+  return {
+    uid, email, name, photoURL, role,
+    shipping: existing?.shipping || null,
+    savedCard: publicSavedCard(existing?.savedCard),
+  };
 }
 
 const PUBLIC_CACHE = { "Cache-Control": "public, max-age=10, s-maxage=30, stale-while-revalidate=300" };
@@ -128,9 +151,11 @@ async function authUpdateProfile(req) {
   const email = String(decoded.email || "").trim().toLowerCase();
   const role = ADMIN_EMAILS.has(email) || isAdminRole(existing?.role) ? "admin" : "customer";
   const photoURL = String(decoded.picture || existing?.photoURL || "").trim().slice(0, 500);
+  const shipping = body.shipping !== undefined ? cleanShippingProfile(body.shipping) : (existing?.shipping || null);
+  const savedCard = body.removeCard ? null : (existing?.savedCard || null);
   const now = Date.now();
-  await ref.set({ email, name, photoURL, role, created_at: existing?.created_at || now, updated_at: now }, { merge: true });
-  return reply({ user: { uid, email, name, photoURL, role } });
+  await ref.set({ email, name, photoURL, role, shipping, savedCard, created_at: existing?.created_at || now, updated_at: now }, { merge: true });
+  return reply({ user: { uid, email, name, photoURL, role, shipping, savedCard: publicSavedCard(savedCard) } });
 }
 
 async function signIn(req) {
@@ -365,8 +390,12 @@ async function checkout(req) {
   const settings = await getSettings();
   need(paymentsReady(settings, req.https), "Online payment isn't available right now.", 503);
   const body = await readJson(req);
+  let userUid = null;
+  if (typeof body.idToken === "string" && body.idToken.length > 0 && body.idToken.length <= 10_000) {
+    try { userUid = (await verifyIdToken(body.idToken)).uid; } catch { /* proceed as guest */ }
+  }
   const provider = cardProvider();
-  if (provider === "moneris_direct") return reply(await createMonerisDirectPurchase(body, settings));
+  if (provider === "moneris_direct") return reply(await createMonerisDirectPurchase(body, settings, userUid));
   if (provider === "moneris_checkout") return reply(await createMonerisCheckout(body, settings));
   // Customers come back to the same address they ordered from. sameOrigin has already checked it.
   return reply({ provider: "stripe", url: await createCheckout(body, settings, req.header("origin")) });
